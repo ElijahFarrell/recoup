@@ -1,0 +1,47 @@
+.indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4375rem;
+  font-size: var(--text-xs);
+  color: var(--graphite);
+}
+
+.dot {
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: 50%;
+}
+
+.live {
+  background: var(--accent);
+}
+
+.waiting {
+  border: 1.5px solid var(--graphite);
+  animation: blink 1.4s ease-in-out infinite;
+}
+
+.offline {
+  background: var(--signal);
+}
+
+.indicator:has(.offline) {
+  color: var(--signal);
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+/* On small screens a healthy connection is just the dot. */
+@media (max-width: 40rem) {
+  .quiet .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}

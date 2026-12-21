@@ -1,0 +1,32 @@
+.quiet {
+  color: var(--graphite);
+}
+
+.moneyLine {
+  margin-bottom: clamp(2rem, 6vw, 3rem);
+  font-family: var(--font-prose);
+  font-size: var(--text-xl);
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  color: var(--graphite);
+  text-wrap: balance;
+}
+
+.moneyLine strong {
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.firstCase h1 {
+  font-family: var(--font-prose);
+  font-size: var(--text-2xl);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+
+.firstCase > p {
+  max-width: 36rem;
+  margin: 0.75rem 0 2rem;
+  color: var(--graphite);
+}

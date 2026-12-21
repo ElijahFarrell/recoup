@@ -1,0 +1,67 @@
+.sheet {
+  padding: clamp(1.25rem, 5vw, 2.5rem) clamp(1.25rem, 6vw, 3.25rem) clamp(1.5rem, 5vw, 2.75rem);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sheet);
+  background: var(--sheet);
+  box-shadow: var(--shadow-sheet);
+}
+
+.envelope {
+  display: grid;
+  gap: 0.375rem;
+  padding-bottom: 1rem;
+  margin-bottom: 1.5rem;
+  border-bottom: 1px solid var(--rule);
+  font-size: var(--text-sm);
+}
+
+.envelopeRow {
+  display: grid;
+  grid-template-columns: 4.5rem 1fr;
+  gap: 1rem;
+}
+
+.envelopeRow dt {
+  color: var(--graphite);
+  text-transform: capitalize;
+}
+
+.envelopeRow dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.subject {
+  font-weight: 600;
+}
+
+.body {
+  max-width: 62ch;
+  font-family: var(--font-prose);
+  font-size: var(--text-letter);
+  line-height: 1.68;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+.compact {
+  padding: 1.25rem 1.5rem 1.5rem;
+  box-shadow: 0 1px 1px light-dark(rgb(28 40 33 / 0.06), rgb(0 0 0 / 0.4));
+}
+
+.compact .envelope {
+  margin-bottom: 1rem;
+  padding-bottom: 0.75rem;
+}
+
+.compact .body {
+  font-size: var(--text-md);
+  line-height: 1.6;
+}
+
+@media (max-width: 40rem) {
+  .envelopeRow {
+    grid-template-columns: 3.75rem 1fr;
+    gap: 0.75rem;
+  }
+}

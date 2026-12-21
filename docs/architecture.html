@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chase · system sketch v1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    color-scheme: light;
+    --sketch-ink: #1e1e1e;
+    --sketch-muted: #6b6b6b;
+    --sketch-paper: #fdfcf8;
+    --hand: "Kalam", "Chalkboard SE", "Comic Sans MS", cursive;
+    --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    color: var(--foreground, #1e1e1e);
+    font-family: var(--hand);
+  }
+  main { padding: 8px 12px 24px; overflow-x: clip; }
+  .canvas {
+    background: var(--sketch-paper);
+    background-image: radial-gradient(#e4e1d8 1px, transparent 1px);
+    background-size: 22px 22px;
+    padding: 16px; border-radius: var(--radius, 12px); color: var(--sketch-ink);
+  }
+  h1 { font-size: 44px; margin: 0 0 4px; line-height: 1.1; }
+  h2 { font-size: 30px; margin: 56px 0 4px; }
+  .tagline { font-size: 21px; color: var(--muted-foreground, #6b6b6b); margin: 0 0 18px; }
+  .caption { font-size: 18px; color: var(--muted-foreground, #6b6b6b); margin: 0 0 8px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px 26px; font-size: 17px; margin: 8px 0 0; }
+  .legend span::before { content: ""; display: inline-block; width: 22px; height: 14px; margin-right: 8px; vertical-align: -1px; border: 2px solid currentColor; border-radius: 3px 6px 4px 7px; }
+  .legend .solid::before { background: #a5d8ff; }
+  .legend .dashed::before { border-style: dashed; background: transparent; }
+  .legend .park::before { content: "⏸"; border: none; width: auto; height: auto; margin-right: 6px; }
+  svg { width: 100%; height: auto; display: block; }
+  svg text { font-family: var(--hand); }
+  .sketch {
+    border: 2px solid var(--sketch-ink);
+    border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+  }
+  .take {
+    background: #fff3bf; color: var(--sketch-ink); padding: 18px 26px; margin: 18px 0 26px;
+    font-size: 20px; line-height: 1.45; transform: rotate(-0.4deg);
+    box-shadow: 3px 4px 0 rgba(0,0,0,.08);
+  }
+  .take b { font-size: 23px; }
+  table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 18px; background: #fff; color: var(--sketch-ink); }
+  th, td { text-align: left; padding: 10px 16px; border-bottom: 1.5px dashed #c9c5ba; vertical-align: top; }
+  th { font-size: 20px; }
+  tr:last-child td { border-bottom: none; }
+  td:first-child { font-weight: 700; white-space: nowrap; }
+  .stack td:last-child { white-space: nowrap; color: #6b6b6b; }
+  code { font-family: var(--mono); font-size: 14px; background: #f1efe8; padding: 1px 5px; border-radius: 4px; }
+  .yours { background: #ffc9c9; padding: 0 6px; border-radius: 4px; font-weight: 700; }
+  footer { margin-top: 40px; font-size: 16px; color: var(--muted-foreground, #6b6b6b); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Chase · system sketch v1</h1>
+  <p class="tagline">A durable case manager that chases refunds, billing errors and disputes for weeks, and asks before it speaks for you.</p>
+  <div class="legend">
+    <span class="solid">we build it</span>
+    <span class="dashed">external, or later</span>
+    <span class="park">parks the run until a human approves</span>
+  </div>
+
+  <h2>0 · Stack at a glance</h2>
+  <p class="caption">What we use for each piece. The full reasoning is in <code>docs/decisions.md</code>.</p>
+  <table class="sketch stack">
+    <thead><tr><th>Piece</th><th>We use</th><th>When</th></tr></thead>
+    <tbody>
+      <tr><td>Agent loop</td><td>Deep Agents (<code>deepagents</code>) on LangGraph · model from <code>MODEL</code>, default <code>gateway:anthropic/claude-haiku-5.5</code> (Vercel AI Gateway)</td><td>now</td></tr>
+      <tr><td>API + streaming</td><td>FastAPI · SSE over the event log, resumable with <code>Last-Event-ID</code></td><td>now</td></tr>
+      <tr><td>Workers</td><td>Python worker processes: claim a case, heartbeat the lease, fence every write</td><td>now</td></tr>
+      <tr><td>Database</td><td>SQLite locally → Postgres (Neon) in production</td><td>now → later</td></tr>
+      <tr><td>ORM + migrations</td><td>SQLAlchemy 2.0 + Alembic (explicit statements for claim, fence and outbox)</td><td>now</td></tr>
+      <tr><td>Checkpoints</td><td><code>langgraph-checkpoint-sqlite</code> → <code>langgraph-checkpoint-postgres</code></td><td>now → later</td></tr>
+      <tr><td>CLI</td><td>Typer</td><td>now</td></tr>
+      <tr><td>Email</td><td><code>EmailConnector</code> interface: fake connector now → Composio Gmail (trigger in, send from the outbox relay)</td><td>now → later</td></tr>
+      <tr><td>Agent tools</td><td>Composio toolkits, read-only for the agent (anything that acts goes through the outbox)</td><td>later</td></tr>
+      <tr><td>Web app</td><td>Next.js, deployed on Vercel</td><td>later</td></tr>
+      <tr><td>Auth</td><td>WorkOS AuthKit (user login; its user id is Composio's <code>user_id</code>)</td><td>later</td></tr>
+      <tr><td>Tracing</td><td>LangSmith</td><td>now (optional key)</td></tr>
+      <tr><td>Evals</td><td>deterministic checks in pytest + LangSmith datasets and experiments</td><td>later (M18)</td></tr>
+      <tr><td>Tests</td><td>pytest + a scripted fake chat model, fully offline</td><td>now</td></tr>
+      <tr><td>Sandbox</td><td>LangSmithSandbox or Vercel Sandbox, for PDF parsing and bill math</td><td>later</td></tr>
+      <tr><td>Backend hosting</td><td><i>open:</i> container host (Fly, Railway), Vercel functions, or LangSmith Deployment</td><td>later</td></tr>
+    </tbody>
+  </table>
+
+  <h2>1 · The pieces</h2>
+  <p class="caption">Every input, from any interface or from a timer, becomes a row in the case inbox. Only one agent run is active per case at a time. Everything the run does lands in Postgres, and interfaces watch the event log.</p>
+  <div class="canvas"><svg id="system" viewBox="0 0 1400 1000" role="img" aria-label="Chase system architecture diagram"></svg></div>
+
+  <h2>2 · Life of one case</h2>
+  <p class="caption">Blue: something happens out in the world. Green: a short agent run (seconds). Gray: what's left in Postgres. Runs take seconds, and the waits between them last days.</p>
+  <div class="canvas"><svg id="timeline" viewBox="0 0 1400 430" role="img" aria-label="Timeline of a single case over 14 days"></svg></div>
+
+  <h2>3 · Workers, leases &amp; a crash</h2>
+  <p class="caption">Any worker can run any case: a case's state lives in Postgres, never in the worker. The checkpointer commits on its own connection, so nothing below is one transaction. Every write is either safe to repeat (idempotent) or fenced by the lease version.</p>
+  <div class="canvas"><svg id="workers" viewBox="0 0 1400 960" role="img" aria-label="Sequence diagram of a worker crash and lease takeover"></svg></div>
+
+  <h2>4 · Where it runs</h2>
+  <p class="caption">The agent graph is the same in both setups. What changes is who builds the runtime around it.</p>
+  <div class="canvas"><svg id="hosting" viewBox="0 0 1400 560" role="img" aria-label="Vercel-first versus LangSmith Deployment hosting comparison"></svg></div>
+
+  <div class="take sketch">
+    <b>Decided:</b> build path A locally first, because that's where the learning is: the milestones are the rows of the table below.
+    Keep the agent a plain compiled graph exposed through <code>langgraph.json</code>, so path B is a config change rather than a rewrite.
+    Then deploy the same graph to LangSmith and compare. Each row becomes an interview answer, along the lines of "here's what I built, here's what the platform gives you, here's what it still doesn't."
+    Turn on LangSmith tracing from day one either way.
+  </div>
+
+  <div class="table-wrap"><table class="sketch">
+    <thead><tr><th>Concern</th><th>A · you build it</th><th>B · LangSmith gives you</th></tr></thead>
+    <tbody>
+      <tr><td>One run per case</td><td>lease column on <code>cases</code> + inbox queue</td><td><code>multitask_strategy</code> (enqueue / reject / interrupt / rollback)</td></tr>
+      <tr><td>Durable runs &amp; resume</td><td>checkpointer + lease expiry + re-run from last checkpoint</td><td>managed Postgres + run queue</td></tr>
+      <tr><td>Event log &amp; reconnect</td><td><code>event_log(case_id, seq)</code> + SSE, kept forever</td><td>resumable stream via <code>Last-Event-ID</code>, short Redis TTL (~120s default)</td></tr>
+      <tr><td>Follow-up timers</td><td><code>timers</code> table + cron tick</td><td><code>runs.create(after_seconds=…)</code>, crons</td></tr>
+      <tr><td>Long-parked approvals</td><td><code>interrupt_on</code> + <code>approvals</code> table + <code>Command(resume=…)</code></td><td>interrupts in thread state, resume via SDK</td></tr>
+      <tr><td>Exactly-once sends</td><td>outbox + idempotency key</td><td><span class="yours">still yours</span></td></tr>
+      <tr><td>Inbound email</td><td>webhook → inbox</td><td><span class="yours">still yours</span> (custom route)</td></tr>
+      <tr><td>Case audit trail</td><td>the event log itself</td><td><span class="yours">still yours</span> (stream TTL ≠ history)</td></tr>
+    </tbody>
+  </table></div>
+
+  <footer>Sketch v1 (stack decisions added 2026-12-17) · facts checked Dec 2026 against deepagents 0.7.49 / langgraph-sdk 0.4.17 source and the Vercel &amp; LangSmith docs. Vercel Workflow (Python beta) and Vercel Queues (beta) are possible alternatives for timers and dispatch; using either alongside LangGraph checkpoints means two durability layers, so pick one deliberately.</footer>
+</main>
+
+<script>
+const INK = "#1e1e1e", MUTED = "#6b6b6b";
+const BLUE = "#a5d8ff", GREEN = "#b2f2bb", YELLOW = "#ffec99", ORANGE = "#ffd8a8",
+      RED = "#ffc9c9", VIOLET = "#e5dbff", GRAY = "#e9ecef", MINT = "#ebfbee", PAPER = "#fffdf7", STICKY = "#fff3bf";
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+let random = seeded(7);
+function seeded(seed) {
+  return function () {
+    seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+const jitter = (amount) => (random() * 2 - 1) * amount;
+
+function element(tag, attributes, parent) {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const key in attributes) node.setAttribute(key, attributes[key]);
+  if (parent) parent.appendChild(node);
+  return node;
+}
+
+function roughSegmentPath(x1, y1, x2, y2, wobble) {
+  const length = Math.hypot(x2 - x1, y2 - y1) || 1;
+  const bow = Math.min(length * 0.012, 3);
+  const normalX = -(y2 - y1) / length, normalY = (x2 - x1) / length;
+  const bend = jitter(bow) + (random() < 0.5 ? -1 : 1) * bow * 0.4;
+  const midX = (x1 + x2) / 2 + normalX * bend, midY = (y1 + y2) / 2 + normalY * bend;
+  return `M${x1 + jitter(wobble)},${y1 + jitter(wobble)} Q${midX},${midY} ${x2 + jitter(wobble)},${y2 + jitter(wobble)}`;
+}
+
+function roughLine(parent, x1, y1, x2, y2, options = {}) {
+  const passes = options.dash ? 1 : (options.passes ?? 2);
+  for (let pass = 0; pass < passes; pass++) {
+    element("path", {
+      d: roughSegmentPath(x1, y1, x2, y2, options.wobble ?? 1.1),
+      fill: "none", stroke: options.stroke || INK, "stroke-width": options.strokeWidth || 1.6,
+      "stroke-linecap": "round", "stroke-dasharray": options.dash || "none", opacity: pass ? 0.7 : 1,
+    }, parent);
+  }
+}
+
+function roughRect(parent, x, y, width, height, options = {}) {
+  if (options.fill) {
+    const corner = () => jitter(1.8);
+    element("path", {
+      d: `M${x + corner()},${y + corner()} L${x + width + corner()},${y + corner()} L${x + width + corner()},${y + height + corner()} L${x + corner()},${y + height + corner()} Z`,
+      fill: options.fill, stroke: "none",
+    }, parent);
+  }
+  roughLine(parent, x, y, x + width, y, options);
+  roughLine(parent, x + width, y, x + width, y + height, options);
+  roughLine(parent, x + width, y + height, x, y + height, options);
+  roughLine(parent, x, y + height, x, y, options);
+}
+
+function smoothPath(points) {
+  let path = `M${points[0][0]},${points[0][1]}`;
+  for (let index = 1; index < points.length; index++) {
+    const [previousX, previousY] = points[index - 1], [currentX, currentY] = points[index];
+    path += ` Q${previousX},${previousY} ${(previousX + currentX) / 2},${(previousY + currentY) / 2}`;
+  }
+  const last = points[points.length - 1];
+  return path + ` L${last[0]},${last[1]}`;
+}
+
+function roughArc(parent, centerX, centerY, radiusX, radiusY, startAngle, endAngle, options = {}) {
+  const points = [];
+  const steps = 26;
+  for (let step = 0; step <= steps; step++) {
+    const angle = startAngle + (endAngle - startAngle) * step / steps;
+    points.push([centerX + Math.cos(angle) * (radiusX + jitter(0.8)), centerY + Math.sin(angle) * (radiusY + jitter(0.5))]);
+  }
+  element("path", { d: smoothPath(points), fill: options.fill || "none", stroke: INK, "stroke-width": 1.6, "stroke-linecap": "round" }, parent);
+}
+
+function cylinder(parent, x, y, width, height, fill) {
+  const radiusY = 11, centerX = x + width / 2;
+  element("rect", { x, y: y + radiusY, width, height: height - 2 * radiusY, fill, stroke: "none" }, parent);
+  element("ellipse", { cx: centerX, cy: y + height - radiusY, rx: width / 2, ry: radiusY, fill, stroke: "none" }, parent);
+  element("ellipse", { cx: centerX, cy: y + radiusY, rx: width / 2, ry: radiusY, fill: "#ffffff", stroke: "none" }, parent);
+  roughArc(parent, centerX, y + radiusY, width / 2, radiusY, 0, Math.PI * 2);
+  roughArc(parent, centerX, y + height - radiusY, width / 2, radiusY, 0, Math.PI);
+  roughLine(parent, x, y + radiusY, x, y + height - radiusY);
+  roughLine(parent, x + width, y + radiusY, x + width, y + height - radiusY);
+}
+
+function arrow(parent, points, options = {}) {
+  for (let index = 1; index < points.length; index++) {
+    roughLine(parent, ...points[index - 1], ...points[index], options);
+  }
+  const head = (tip, from) => {
+    const angle = Math.atan2(tip[1] - from[1], tip[0] - from[0]);
+    for (const side of [-1, 1]) {
+      const wing = angle + Math.PI + side * 0.45;
+      roughLine(parent, tip[0], tip[1], tip[0] + Math.cos(wing) * 13, tip[1] + Math.sin(wing) * 13, { passes: 2, wobble: 0.5 });
+    }
+  };
+  head(points[points.length - 1], points[points.length - 2]);
+  if (options.both) head(points[0], points[1]);
+}
+
+function label(parent, x, y, content, options = {}) {
+  const textNode = element("text", {
+    x, y, "font-size": options.size || 15, "font-weight": options.weight || 400,
+    "text-anchor": options.anchor || "middle", fill: options.fill || INK,
+    "letter-spacing": options.letterSpacing || 0,
+    "font-family": options.mono ? "JetBrains Mono, ui-monospace, Menlo, monospace" : "inherit",
+  }, parent);
+  String(content).split("\n").forEach((lineText, index) => {
+    const span = element("tspan", { x, dy: index === 0 ? 0 : (options.lineHeight || (options.size || 15) * 1.25) }, textNode);
+    span.textContent = lineText;
+  });
+  if (options.halo) {
+    textNode.setAttribute("stroke", options.halo);
+    textNode.setAttribute("stroke-width", 6);
+    textNode.setAttribute("stroke-linejoin", "round");
+    textNode.setAttribute("paint-order", "stroke");
+  }
+  return textNode;
+}
+
+function box(parent, spec) {
+  roughRect(parent, spec.x, spec.y, spec.w, spec.h, { fill: spec.fill, dash: spec.dash ? "7 6" : null });
+  const titleSize = spec.titleSize || 18, subSize = spec.subSize || 14;
+  const subLines = spec.sub ? spec.sub.split("\n") : [];
+  const blockHeight = titleSize + subLines.length * subSize * 1.25;
+  let cursorY = spec.y + (spec.h - blockHeight) / 2 + titleSize * 0.85;
+  label(parent, spec.x + spec.w / 2, cursorY, spec.title, { size: titleSize, weight: 700 });
+  if (subLines.length) {
+    label(parent, spec.x + spec.w / 2, cursorY + subSize * 1.3, spec.sub, { size: subSize, fill: spec.subFill || "#3a3a3a" });
+  }
+}
+
+function listBox(parent, spec) {
+  roughRect(parent, spec.x, spec.y, spec.w, spec.h, { fill: spec.fill || PAPER, strokeWidth: 1.4 });
+  label(parent, spec.x + 14, spec.y + 26, spec.title, { size: 17, weight: 700, anchor: "start" });
+  label(parent, spec.x + 14, spec.y + 50, spec.lines.join("\n"), { size: spec.size || 14.5, anchor: "start", lineHeight: spec.lineHeight || 19, mono: spec.mono });
+}
+
+function sticky(parent, spec) {
+  const group = element("g", { transform: `rotate(${spec.rotate || 0} ${spec.x + spec.w / 2} ${spec.y + spec.h / 2})` }, parent);
+  element("rect", { x: spec.x + 4, y: spec.y + 5, width: spec.w, height: spec.h, fill: "rgba(0,0,0,.07)" }, group);
+  roughRect(group, spec.x, spec.y, spec.w, spec.h, { fill: spec.fill || STICKY, strokeWidth: 1.2, passes: 1 });
+  label(group, spec.x + 16, spec.y + 32, spec.title, { size: 19, weight: 700, anchor: "start" });
+  label(group, spec.x + 16, spec.y + 60, spec.lines.join("\n"), { size: 15.5, anchor: "start", lineHeight: 21 });
+}
+
+/* ---------- 1 · system ---------- */
+(function drawSystem() {
+  random = seeded(11);
+  const canvas = document.getElementById("system");
+  const header = (x, text) => label(canvas, x, 38, text, { size: 14, weight: 700, fill: MUTED, letterSpacing: 2 });
+  header(125, "INTERFACES"); header(415, "EDGE"); header(730, "ENGINE"); header(1140, "BRAIN");
+
+  box(canvas, { x: 30, y: 80, w: 190, h: 76, fill: BLUE, title: "Web app", sub: "Next.js · WorkOS login" });
+  box(canvas, { x: 30, y: 180, w: 190, h: 76, fill: BLUE, title: "CLI", sub: "Typer · chase approve" });
+  box(canvas, { x: 30, y: 280, w: 190, h: 76, fill: BLUE, title: "Inbound email", sub: "fake now · Composio trigger" });
+  box(canvas, { x: 30, y: 380, w: 190, h: 76, dash: true, title: "Slack / SMS", sub: "later", subFill: MUTED });
+  label(canvas, 125, 492, "→ commands in\n← SSE events out", { size: 15, fill: MUTED });
+
+  roughRect(canvas, 290, 70, 250, 420, { fill: VIOLET });
+  label(canvas, 415, 102, "Chase API", { size: 21, weight: 700 });
+  label(canvas, 415, 124, "FastAPI · checks WorkOS session", { size: 14, fill: "#3a3a3a" });
+  label(canvas, 306, 165, [
+    "POST /cases",
+    "POST /cases/{id}/inputs",
+    "POST /approvals/{id}",
+    "GET  /cases/{id}/events",
+    "     (SSE, Last-Event-ID)",
+    "POST /webhooks/email",
+    "POST /internal/tick",
+  ].join("\n"), { size: 12, anchor: "start", mono: true, lineHeight: 28 });
+  label(canvas, 415, 400, "every write = append to\ninbox + event_log,\nthen return 202", { size: 15, fill: "#3a3a3a", lineHeight: 20 });
+
+  box(canvas, { x: 620, y: 80, w: 220, h: 86, fill: YELLOW, title: "case inbox", sub: "every input, in order, per case" });
+  box(canvas, { x: 620, y: 220, w: 220, h: 86, fill: YELLOW, title: "worker pool", sub: "claim · heartbeat · fence\none active run per case" });
+  box(canvas, { x: 620, y: 370, w: 220, h: 86, fill: ORANGE, title: "scheduler tick", sub: "loop now · cron later" });
+
+  roughRect(canvas, 910, 55, 460, 335, { fill: MINT });
+  label(canvas, 1140, 84, "Case Agent: the brain", { size: 21, weight: 700 });
+  label(canvas, 1140, 105, "deepagents · claude-haiku-5.5 via AI Gateway · thread_id = case_id", { size: 14, fill: "#3a3a3a" });
+  listBox(canvas, { x: 930, y: 118, w: 205, h: 122, title: "tools", mono: true, size: 12.5,
+    lineHeight: 16, lines: ["draft_letter", "send_email      ⏸", "schedule_followup", "update_case_status", "+ Composio (read)"] });
+  listBox(canvas, { x: 1150, y: 118, w: 200, h: 122, title: "subagents",
+    lines: ["bill-auditor", "  (bill vs EOB math)", "letter-writer", "  (tone, citations)"] });
+  listBox(canvas, { x: 930, y: 252, w: 205, h: 122, title: "skills",
+    lines: ["dispute playbooks:", "medical bill · credit", "report · airline refund"] });
+  listBox(canvas, { x: 1150, y: 252, w: 200, h: 122, title: "case file",
+    lines: ["facts.md · timeline.md", "agent state,", "checkpointed per case"] });
+
+  box(canvas, { x: 975, y: 425, w: 130, h: 80, dash: true, title: "LangSmith", sub: "traces + evals", titleSize: 16, subSize: 13 });
+  box(canvas, { x: 1115, y: 425, w: 130, h: 80, dash: true, title: "Composio", sub: "toolkits, per\nuser_id", titleSize: 16, subSize: 13 });
+  box(canvas, { x: 1255, y: 425, w: 115, h: 80, dash: true, title: "sandbox", sub: "later", titleSize: 16, subSize: 13, subFill: MUTED });
+  box(canvas, { x: 30, y: 610, w: 190, h: 80, dash: true, title: "WorkOS AuthKit", sub: "login · sessions", titleSize: 17 });
+
+  roughRect(canvas, 290, 560, 1080, 175, { fill: "#f1f3f5" });
+  label(canvas, 310, 590, "Postgres (Neon) · SQLite locally · SQLAlchemy 2.0 + Alembic: the only thing that has to survive", { size: 18, weight: 700, anchor: "start" });
+  const tables = [
+    ["checkpoints", "LangGraph saver,\nper thread"],
+    ["event_log", "(case_id, seq)\nappend-only"],
+    ["timers", "due_at,\nidempotency_key"],
+    ["approvals", "pending →\napproved / denied"],
+    ["outbox", "send exactly\nonce"],
+    ["cases + inbox", "status, lease,\nqueued inputs"],
+  ];
+  tables.forEach(([name, description], index) => {
+    const tableX = 310 + index * 175;
+    cylinder(canvas, tableX, 605, 160, 112, "#ffffff");
+    label(canvas, tableX + 80, 651, name, { size: 16, weight: 700 });
+    label(canvas, tableX + 80, 672, description, { size: 13.5, fill: "#3a3a3a", lineHeight: 17 });
+  });
+
+  box(canvas, { x: 990, y: 790, w: 200, h: 76, fill: YELLOW, title: "outbox relay", sub: "only code that sends" });
+  box(canvas, { x: 1230, y: 790, w: 150, h: 76, dash: true, title: "EmailConnector", sub: "fake now ·\nComposio Gmail later", titleSize: 15, subSize: 12.5 });
+  label(canvas, 1305, 898, "replies come back\nvia Inbound email ↖", { size: 14, fill: MUTED });
+
+  // arrows
+  arrow(canvas, [[222, 118], [288, 118]], { both: true });
+  arrow(canvas, [[222, 218], [288, 218]], { both: true });
+  arrow(canvas, [[222, 318], [288, 318]]);
+  arrow(canvas, [[222, 418], [288, 418]], { both: true, dash: "6 6" });
+  arrow(canvas, [[542, 123], [618, 123]]); label(canvas, 580, 112, "append", { size: 14 });
+  arrow(canvas, [[730, 168], [730, 218]]); label(canvas, 740, 198, "next input", { size: 14, anchor: "start" });
+  arrow(canvas, [[842, 263], [908, 263]]); label(canvas, 875, 252, "run", { size: 14 });
+  arrow(canvas, [[618, 413], [542, 413]]); label(canvas, 580, 402, "timer_fired", { size: 13 });
+  arrow(canvas, [[470, 558], [470, 492]]); label(canvas, 460, 518, "tail event_log\nfrom Last-Event-ID", { size: 14, anchor: "end", lineHeight: 18 });
+  arrow(canvas, [[730, 458], [730, 558]], { both: true }); label(canvas, 720, 514, "due timers", { size: 14, anchor: "end" });
+  arrow(canvas, [[960, 392], [960, 558]]);
+  label(canvas, 950, 478, "checkpoint every step,\nappend events (seq++),\nwrite timers / outbox", { size: 14, anchor: "end", lineHeight: 18 });
+  arrow(canvas, [[1040, 392], [1040, 423]], { dash: "5 5" });
+  arrow(canvas, [[1180, 423], [1180, 392]], { dash: "5 5" });
+  arrow(canvas, [[1312, 392], [1312, 423]], { dash: "5 5" });
+  arrow(canvas, [[222, 625], [300, 494]], { dash: "5 5" }); label(canvas, 238, 566, "verify\nsession", { size: 13, anchor: "end", lineHeight: 16 });
+  arrow(canvas, [[1090, 737], [1090, 788]]); label(canvas, 1080, 768, "claim unsent", { size: 14, anchor: "end" });
+  arrow(canvas, [[1192, 828], [1228, 828]]);
+
+  sticky(canvas, { x: 40, y: 785, w: 280, h: 150, rotate: -1.5, title: "Approvals park for days",
+    lines: ["interrupt → approvals row.", "Approve from web, CLI or", "phone → Command(resume=…)", "on the same thread."] });
+  sticky(canvas, { x: 350, y: 785, w: 280, h: 150, rotate: 1, title: "Nothing waits in memory",
+    lines: ["Between runs a case is just", "rows. Runs take seconds,", "so serverless is fine: the", "process is never the state."] });
+  sticky(canvas, { x: 660, y: 785, w: 290, h: 150, rotate: -0.8, fill: RED, title: "Crash anywhere",
+    lines: ["Lease expires → re-run from", "the last checkpoint. The outbox", "idempotency key stops a", "second email going out."] });
+})();
+
+/* ---------- 2 · timeline ---------- */
+(function drawTimeline() {
+  random = seeded(23);
+  const canvas = document.getElementById("timeline");
+  roughLine(canvas, 40, 260, 1370, 260, { stroke: "#9a9a9a", passes: 1 });
+  roughLine(canvas, 482, 260, 768, 260, { dash: "9 7", strokeWidth: 2.4 });
+  label(canvas, 625, 248, "10 days parked", { size: 17, weight: 700 });
+  label(canvas, 625, 285, "no process · just rows · 0 compute", { size: 14, fill: MUTED });
+
+  const events = [
+    { center: 150, day: "Day 0", top: ["Web", "upload bill + EOB"], run: ["run 1", "spot $340 duplicate,\ndraft dispute ⏸"], bottom: ["approval pending", "seq 12 · parked"] },
+    { center: 400, day: "Day 1", top: ["Phone", "tap Approve ✓"], run: ["run 2", "outbox → send email,\ntimer +10 days"], bottom: ["email sent once", "timer due Day 11"] },
+    { center: 850, day: "Day 11", top: ["Cron tick", "timer_fired"], run: ["run 3", "no reply yet →\ndraft follow-up ⏸"], bottom: ["approval pending", "seq 31"] },
+    { center: 1060, day: "Day 11 +2m", top: ["Email", "Acme replies mid-run"], run: ["run 4", "read reply,\ndrop follow-up"], bottom: ["queued in inbox", "ran after run 3,\nnever interleaved"] },
+    { center: 1270, day: "Day 14", top: ["Email", "“$340 credited”"], run: ["run 5", "verify, close case"], bottom: ["status: won", "$340 recovered"] },
+  ];
+  for (const event of events) {
+    const { center } = event;
+    box(canvas, { x: center - 85, y: 80, w: 170, h: 62, fill: BLUE, title: event.top[0], sub: event.top[1], titleSize: 16, subSize: 14 });
+    arrow(canvas, [[center, 144], [center, 223]]);
+    label(canvas, center - 80, 216, event.day, { size: 13, anchor: "start", fill: "#c92a2a", weight: 700 });
+    box(canvas, { x: center - 80, y: 225, w: 160, h: 70, fill: GREEN, title: event.run[0], sub: event.run[1], titleSize: 16, subSize: 13 });
+    arrow(canvas, [[center, 297], [center, 333]], { dash: "4 4" });
+    box(canvas, { x: center - 90, y: 335, w: 180, h: 70, fill: GRAY, title: event.bottom[0], sub: event.bottom[1], titleSize: 15, subSize: 13 });
+  }
+  arrow(canvas, [[932, 260], [978, 260]]);
+
+  box(canvas, { x: 505, y: 62, w: 250, h: 100, fill: RED, title: "💥 crash during run 2?", sub: "lease expires → re-run from\ncheckpoint; outbox key ⇒\nemail still sent once", titleSize: 16, subSize: 13.5 });
+  arrow(canvas, [[520, 164], [484, 226]]);
+})();
+
+/* ---------- 3 · hosting ---------- */
+/* ---------- 3 · workers & leases ---------- */
+(function drawWorkers() {
+  random = seeded(57);
+  const canvas = document.getElementById("workers");
+  const HALO = "#fdfcf8", CRASH = "#c92a2a";
+  const lanes = { workerOne: 170, postgres: 540, workerTwo: 880, relay: 1110, email: 1310 };
+  const heads = [
+    [lanes.workerOne, "worker W1", "", YELLOW, false],
+    [lanes.postgres, "Postgres", "cases · checkpoints · outbox", GRAY, false],
+    [lanes.workerTwo, "worker W2", "", YELLOW, false],
+    [lanes.relay, "outbox relay", "", YELLOW, false],
+    [lanes.email, "EmailConnector", "fake now · Composio later", null, true],
+  ];
+  for (const [laneX, title, sub, fill, dashed] of heads) {
+    roughLine(canvas, laneX, 96, laneX, 940, { stroke: "#a8a8a8", dash: "5 7", strokeWidth: 1.4 });
+    box(canvas, { x: laneX - 85, y: 30, w: 170, h: 64, fill, dash: dashed, title, sub, titleSize: 17, subSize: 12.5 });
+  }
+
+  const message = (fromX, toX, rowY, text, options = {}) => {
+    const direction = toX > fromX ? 1 : -1;
+    arrow(canvas, [[fromX + direction * 3, rowY], [toX - direction * 3, rowY]], { dash: options.dash, stroke: options.stroke });
+    const lineCount = text.split("\n").length;
+    label(canvas, (fromX + toX) / 2, rowY - 9 - (lineCount - 1) * 17, text,
+      { size: 14, lineHeight: 17, halo: HALO, fill: options.fill || INK, weight: options.weight || 400 });
+  };
+  const note = (centerX, rowY, width, text, fill) => {
+    const lineCount = text.split("\n").length;
+    const height = 18 + lineCount * 18;
+    roughRect(canvas, centerX - width / 2, rowY - height / 2, width, height, { fill, strokeWidth: 1.3, passes: 1 });
+    label(canvas, centerX, rowY - height / 2 + 24, text, { size: 14, lineHeight: 18 });
+  };
+  const cross = (centerX, centerY) => {
+    roughLine(canvas, centerX - 14, centerY - 14, centerX + 14, centerY + 14, { stroke: CRASH, strokeWidth: 3 });
+    roughLine(canvas, centerX + 14, centerY - 14, centerX - 14, centerY + 14, { stroke: CRASH, strokeWidth: 3 });
+  };
+
+  message(lanes.workerOne, lanes.postgres, 140, "claim case 42 → lease v7 (30s)");
+  message(lanes.workerOne, lanes.postgres, 192, "checkpoint after every step");
+  message(lanes.workerOne, lanes.postgres, 244, "heartbeat every 10s (extends v7)");
+  message(lanes.workerOne, lanes.postgres, 312, "send_email → INSERT outbox\nkey = hash(case, tool_call_id)");
+  cross(lanes.workerOne, 368);
+  note(355, 372, 270, "💥 W1 freezes (GC pause, kill -9)\nthis step's checkpoint never saved", RED);
+  note(lanes.postgres, 440, 330, "30s pass · lease v7 expires\nno reaper: the next claim just sees it", GRAY);
+  message(lanes.workerTwo, lanes.postgres, 510, "claim case 42 → lease v8");
+  message(lanes.workerTwo, lanes.postgres, 562, "get_state: next = [tools] → invoke(None)");
+  message(lanes.workerTwo, lanes.postgres, 630, "send_email runs again → ON CONFLICT DO NOTHING\n(still one outbox row)");
+  message(lanes.workerOne, lanes.postgres, 698, "W1 wakes: write … WHERE lease_version = 7\n→ 0 rows, W1 stops", { stroke: CRASH, fill: CRASH, dash: "7 6", weight: 700 });
+  cross(lanes.workerOne + 30, 712);
+  message(lanes.workerTwo, lanes.postgres, 756, "append events · dedupe on (run_id, step, kind)");
+  message(lanes.workerTwo, lanes.postgres, 808, "mark input done (v8) · release lease");
+  message(lanes.relay, lanes.postgres, 860, "claim unsent outbox row");
+  message(lanes.relay, lanes.email, 860, "send · Idempotency-Key");
+  message(lanes.relay, lanes.postgres, 918, "mark sent · append event email.sent");
+})();
+
+(function drawHosting() {
+  random = seeded(41);
+  const canvas = document.getElementById("hosting");
+  const panel = (x, stroke, title, subtitle, rows, note) => {
+    roughRect(canvas, x, 60, 660, 470, { fill: "#ffffff", stroke, strokeWidth: 2.2 });
+    label(canvas, x + 24, 96, title, { size: 24, weight: 700, anchor: "start" });
+    label(canvas, x + 636, 96, subtitle, { size: 16, anchor: "end", fill: MUTED });
+    rows.forEach(([rowLabel, description, fill], index) => {
+      const rowY = 120 + index * 56;
+      roughRect(canvas, x + 20, rowY, 620, 46, { fill: fill || PAPER, strokeWidth: 1.2, passes: 1 });
+      label(canvas, x + 36, rowY + 29, rowLabel, { size: 16, weight: 700, anchor: "start" });
+      label(canvas, x + 190, rowY + 29, description, { size: 15, anchor: "start" });
+    });
+    label(canvas, x + 24, 480, note, { size: 15, anchor: "start", fill: "#3a3a3a", lineHeight: 20 });
+  };
+  panel(30, "#1971c2", "A · Our runtime", "chosen · build first", [
+    ["Web app", "Next.js + WorkOS AuthKit → Vercel", BLUE],
+    ["API + workers", "FastAPI + worker processes, local for now"],
+    ["Database", "SQLite → Postgres (Neon) · SQLAlchemy + Alembic"],
+    ["Scheduler", "tick loop in a worker now → cron later"],
+    ["Tools & email", "Composio tools · fake EmailConnector for now"],
+    ["Hands", "sandbox later (LangSmithSandbox or Vercel)"],
+  ], "Backend host still open: a container host (Fly, Railway) for\nlong-lived workers, or Vercel functions that run one job per call.");
+  panel(710, "#2f9e44", "B · LangSmith Deployment", "later · compare", [
+    ["Web app", "Next.js on Vercel, talks via langgraph-sdk", BLUE],
+    ["Agent Server", "threads (= cases), runs, crons, store"],
+    ["Double-texting", "enqueue · reject · interrupt · rollback"],
+    ["Follow-ups", "runs.create(..., after_seconds=864000)"],
+    ["Streaming", "join stream w/ Last-Event-ID (Redis, ~120s TTL)"],
+    ["Hands", "LangSmithSandbox backend (ships in deepagents)"],
+  ], "Still yours: exactly-once email (outbox), inbound email,\nand an audit log that outlives the stream TTL.");
+})();
+</script>
+</body>
+</html>

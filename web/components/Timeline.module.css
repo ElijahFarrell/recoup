@@ -1,0 +1,224 @@
+.timeline {
+  margin-bottom: 3rem;
+}
+
+.heading {
+  margin-bottom: 0.25rem;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.showEarlier {
+  margin: 0.75rem 0 0.25rem;
+  font-size: var(--text-sm);
+}
+
+.day + .day {
+  margin-top: 0.5rem;
+}
+
+.dayHeading {
+  padding: 1.25rem 0 0.5rem;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--graphite);
+}
+
+.entries {
+  border-top: 1px solid var(--rule);
+}
+
+.entry {
+  display: grid;
+  grid-template-columns: 4.75rem minmax(0, 1fr);
+  gap: 1rem;
+  padding: 0.875rem 0;
+}
+
+.entry + .entry {
+  border-top: 1px solid color-mix(in srgb, var(--rule) 55%, transparent);
+}
+
+.time {
+  padding-top: 0.125rem;
+  font-size: var(--text-xs);
+  color: var(--graphite);
+  white-space: nowrap;
+}
+
+.body {
+  min-width: 0;
+}
+
+/* Things that happened: sans, one line, with an aside in graphite. */
+.event {
+  font-size: var(--text-sm);
+}
+
+.aside {
+  display: block;
+  margin-top: 0.125rem;
+  color: var(--graphite);
+  overflow-wrap: anywhere;
+}
+
+.speaker .aside {
+  display: inline;
+  margin: 0 0 0 0.375rem;
+}
+
+/* Things people said: Literata, at reading size. */
+.speaker {
+  margin-bottom: 0.25rem;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.words {
+  max-width: 64ch;
+  font-family: var(--font-prose);
+  font-size: var(--text-md);
+  line-height: 1.62;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+.inbound {
+  padding-left: 1rem;
+  border-left: 2px solid var(--rule-strong);
+}
+
+.inboundSubject {
+  margin-bottom: 0.375rem;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.summary {
+  max-width: 64ch;
+  margin-top: 0.25rem;
+  font-family: var(--font-prose);
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  color: var(--graphite);
+}
+
+.note {
+  max-width: 64ch;
+  margin-top: 0.25rem;
+  font-family: var(--font-prose);
+  font-size: var(--text-md);
+  color: var(--graphite);
+}
+
+.note::before {
+  content: "“";
+}
+
+.note::after {
+  content: "”";
+}
+
+.decision,
+.sent {
+  font-weight: 500;
+}
+
+.yourMove {
+  display: block;
+  margin-top: 0.125rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.problem {
+  color: var(--signal);
+}
+
+/* The agent's own work: quiet, folded, expandable. */
+.work {
+  font-size: var(--text-sm);
+  color: var(--graphite);
+}
+
+.working {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  color: var(--ink);
+}
+
+.working::before {
+  content: "";
+  flex: none;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: 50%;
+  background: var(--ink);
+  animation: pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.2;
+  }
+}
+
+.disclosure > summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.chevron {
+  display: inline-block;
+  width: 0.375rem;
+  height: 0.375rem;
+  margin-left: 0.5rem;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-0.15em) rotate(45deg);
+  opacity: 0.6;
+  transition: transform 150ms ease;
+}
+
+.disclosure[open] > summary .chevron {
+  transform: translateY(0.05em) rotate(225deg);
+}
+
+.disclosure > summary:hover {
+  color: var(--ink);
+}
+
+.steps {
+  display: grid;
+  gap: 0.375rem;
+  margin-top: 0.625rem;
+  padding-left: 0.875rem;
+  border-left: 1px solid var(--rule-strong);
+  font-size: var(--text-sm);
+  color: var(--graphite);
+}
+
+.stepDetail {
+  display: block;
+  font-size: var(--text-xs);
+  white-space: pre-line;
+  opacity: 0.85;
+}
+
+.draftSheets {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+@media (max-width: 40rem) {
+  .entry {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+  }
+}

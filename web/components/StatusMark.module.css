@@ -1,0 +1,61 @@
+.mark {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+}
+
+.yours {
+  background: var(--accent);
+}
+
+.broken {
+  background: var(--signal);
+}
+
+.ring {
+  border: 1.5px solid var(--graphite);
+}
+
+.dash {
+  height: 1.5px;
+  border-radius: 1px;
+  background: var(--graphite);
+}
+
+.won {
+  width: 0.375rem;
+  height: 0.625rem;
+  margin: 0 0.0625rem 0.125rem;
+  border: solid var(--accent);
+  border-width: 0 2px 2px 0;
+  border-radius: 0;
+  transform: rotate(45deg);
+}
+
+.working {
+  background: var(--ink);
+}
+
+.working::after {
+  content: "";
+  position: absolute;
+  inset: -0.25rem;
+  border-radius: 50%;
+  border: 1px solid var(--ink);
+  animation: breathe 2.4s ease-in-out infinite;
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+}

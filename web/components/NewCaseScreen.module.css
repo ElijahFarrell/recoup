@@ -1,0 +1,13 @@
+.title {
+  font-family: var(--font-prose);
+  font-size: var(--text-2xl);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+
+.lede {
+  max-width: 36rem;
+  margin: 0.75rem 0 2rem;
+  color: var(--graphite);
+}
