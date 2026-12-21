@@ -25,7 +25,7 @@ function CaseSection({ title, digests, now }: { title: string; digests: CaseDige
       <h2 className="text-sm font-medium text-muted-foreground">{title}</h2>
       <ItemGroup className="gap-2">
         {digests.map((digest) => (
-          <div key={digest.chaseCase.id} role="listitem">
+          <div key={digest.recoupCase.id} role="listitem">
             <CaseRow digest={digest} now={now} />
           </div>
         ))}
@@ -37,9 +37,9 @@ function CaseSection({ title, digests, now }: { title: string; digests: CaseDige
 function CaseRow({ digest, now }: { digest: CaseDigest; now: number }) {
   const latestEntry = digest.timeline.at(-1);
   return (
-    <Item variant="outline" render={<Link href={routes.case(digest.chaseCase.id)} />}>
+    <Item variant="outline" render={<Link href={routes.case(digest.recoupCase.id)} />}>
       <ItemContent className="min-w-0">
-        <ItemTitle className="block max-w-full truncate">{digest.chaseCase.title}</ItemTitle>
+        <ItemTitle className="block max-w-full truncate">{digest.recoupCase.title}</ItemTitle>
         {latestEntry && (
           <ItemDescription className="line-clamp-1">
             {formatTimeAgo(latestEntry.at, now)} · {summarizeEntry(latestEntry)}

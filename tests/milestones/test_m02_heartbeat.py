@@ -4,10 +4,10 @@ from datetime import timedelta
 
 import pytest
 
-from chase.db import utc_now
-from chase.leases import LeaseLost, claim_next_case, heartbeat
-from chase.models import Case
-from chase.testing import make_case
+from recoup.db import utc_now
+from recoup.leases import LeaseLost, claim_next_case, heartbeat
+from recoup.models import Case
+from recoup.testing import make_case
 
 
 def test_heartbeat_extends_the_lease(database):

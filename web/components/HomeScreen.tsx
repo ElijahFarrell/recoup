@@ -8,13 +8,15 @@ import { formatMoney } from "@/lib/format";
 import { ApiUnreachable } from "./ApiUnreachable";
 import { ApprovalQueue } from "./ApprovalQueue";
 import { CaseList } from "./CaseList";
+import { Findings } from "./Findings";
 import { NewCaseIntro } from "./NewCaseIntro";
 import { PageHeader } from "./PageHeader";
+import { StepList } from "./StepList";
 
 export function HomeScreen() {
   const agents = useCaseAgents();
   const now = useNow();
-  const waitingCount = agents.pendingApprovals.length;
+  const waitingCount = agents.pendingApprovals.length + agents.pendingSteps.length;
   useDocumentTitle(waitingCount > 0 ? `${waitingCount} waiting on you` : undefined);
 
   return (
@@ -26,10 +28,14 @@ export function HomeScreen() {
         ) : agents.loadError && agents.digests.length === 0 ? (
           <ApiUnreachable />
         ) : agents.digests.length === 0 ? (
-          <NewCaseIntro title="Open your first case" />
+          <NewCaseIntro title="Open your first case">
+            <Findings />
+          </NewCaseIntro>
         ) : (
           <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-8">
             <MoneyLine inDispute={agents.moneyInDispute} recovered={agents.moneyRecovered} openCount={agents.openDigests.length} />
+            <Findings />
+            <StepList steps={agents.pendingSteps} caseContexts={agents.caseContexts} />
             <ApprovalQueue
               pendingApprovals={agents.pendingApprovals}
               approvalOutcomes={agents.approvalOutcomes}

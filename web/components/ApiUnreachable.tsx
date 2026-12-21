@@ -1,6 +1,6 @@
 import { UnplugIcon } from "lucide-react";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
-import { API_URL } from "@/lib/config";
+import { API_URL, IS_API_LOCAL } from "@/lib/config";
 
 export function ApiUnreachable() {
   return (
@@ -9,10 +9,15 @@ export function ApiUnreachable() {
         <EmptyMedia variant="icon">
           <UnplugIcon />
         </EmptyMedia>
-        <EmptyTitle>Can&apos;t reach Chase</EmptyTitle>
+        <EmptyTitle>Can&apos;t reach ReCoup</EmptyTitle>
         <EmptyDescription>
-          Nothing answered at <code>{API_URL}</code>. Start the API with <code>uv run chase serve</code>. This page keeps
-          trying and fills in as soon as it&apos;s up.
+          Nothing answered at <code>{API_URL}</code>.{" "}
+          {IS_API_LOCAL && (
+            <>
+              Start the API with <code>uv run recoup serve</code>.{" "}
+            </>
+          )}
+          This page keeps trying and fills in as soon as it&apos;s up.
         </EmptyDescription>
       </EmptyHeader>
     </Empty>

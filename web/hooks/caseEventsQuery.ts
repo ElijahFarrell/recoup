@@ -1,10 +1,10 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
-import { api, type ChaseEvent } from "@/lib/api";
+import { api, type RecoupEvent } from "@/lib/api";
 import { appendNewEvents, lastSeqOf } from "@/lib/eventLog";
 import { queryKeys } from "@/lib/queryKeys";
 
 // While the API is unreachable and nothing has loaded yet, keep trying at this pace, so a page
-// opened before `chase serve` fills in by itself once the API is up.
+// opened before `recoup serve` fills in by itself once the API is up.
 export const RETRY_UNTIL_LOADED_MS = 5_000;
 
 // A case's event log lives in the query cache under one key. Fetching is incremental: ask only
@@ -15,9 +15,9 @@ export function caseEventsQueryOptions(queryClient: QueryClient, caseId: string)
   return queryOptions({
     queryKey,
     queryFn: async () => {
-      const newEvents = await api.fetchEventsAfter(caseId, lastSeqOf(queryClient.getQueryData<ChaseEvent[]>(queryKey)));
+      const newEvents = await api.fetchEventsAfter(caseId, lastSeqOf(queryClient.getQueryData<RecoupEvent[]>(queryKey)));
       // Read the cache again: the SSE stream may have appended while this request was in flight.
-      return appendNewEvents(queryClient.getQueryData<ChaseEvent[]>(queryKey), newEvents);
+      return appendNewEvents(queryClient.getQueryData<RecoupEvent[]>(queryKey), newEvents);
     },
   });
 }

@@ -1,0 +1,19 @@
+# Secrets and local state never leave this machine.
+.env
+.env.*
+**/.env
+**/.env.*
+data
+
+# Not needed to run the app.
+.git
+.venv
+.pytest_cache
+.ruff_cache
+**/__pycache__
+docs
+evals
+tests
+web/node_modules
+web/.next
+**/*.tsbuildinfo

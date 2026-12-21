@@ -6,11 +6,11 @@ W1 wakes up and carries on as if nothing happened.
 
 import pytest
 
-from chase.inbox import mark_input_done, next_pending_input
-from chase.leases import LeaseLost, claim_next_case
-from chase.models import Case, InboxItem, OutboxMessage
-from chase.outbox import queue_email
-from chase.testing import make_case
+from recoup.inbox import mark_input_done, next_pending_input
+from recoup.leases import LeaseLost, claim_next_case
+from recoup.models import Case, InboxItem, OutboxMessage
+from recoup.outbox import queue_email
+from recoup.testing import make_case
 
 
 def zombie_claim(database):

@@ -1,6 +1,6 @@
-# Chase: rules for working in this repo
+# ReCoup: rules for working in this repo
 
-Chase is a learning project. The owner learns by making the design decisions and reading the code, not by writing most of it. So every change should be easy to read, and every non-obvious choice should be explained in code comments or `docs/decisions.md`.
+ReCoup is a learning project. The owner learns by making the design decisions and reading the code, not by writing most of it. So every change should be easy to read, and every non-obvious choice should be explained in code comments or `docs/decisions.md`.
 
 ## Decisions
 - **Ask before any one-way door.** Ask the owner first about anything with long-term impact that's costly to undo:
@@ -15,7 +15,7 @@ Chase is a learning project. The owner learns by making the design decisions and
 
 ## Code
 - **No free strings.** Statuses, kinds, sources, event names and decision types are `StrEnum`s, defined once. Human-facing text that maps from them (labels, descriptions) lives in one dict keyed by the enum, so a rename or relabel is a one-line change.
-  - Python: the enums are in `src/chase/constants.py`.
+  - Python: the enums are in `src/recoup/constants.py`.
   - Frontend: the mirror is `web/lib/constants.ts`.
   - Strings that are data, such as an email body or a user's message, are fine.
 - **Reduce complexity.** Prefer fewer moving parts, one obvious way to do each thing, and small functions with descriptive names. When touching code, look for something to delete or simplify. Don't add abstractions, options or layers that nothing uses yet.

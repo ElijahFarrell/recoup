@@ -1,6 +1,6 @@
 // Every status, kind and source the web app reads or shows, defined once.
 //
-// The wire values mirror the backend's StrEnums in src/chase/constants.py: change them there
+// The wire values mirror the backend's StrEnums in src/recoup/constants.py: change them there
 // and here together. Human labels live in one map per enum, so a relabel is a one-line change.
 // Each enum is an `as const` object plus a union type of its values, under the same name.
 
@@ -12,7 +12,9 @@ type ValueOf<T> = T[keyof T];
 
 export const EventKind = {
   CaseCreated: "case.created",
+  CaseSorted: "case.sorted",
   CaseStatusChanged: "case.status_changed",
+  CaseModeChanged: "case.mode_changed",
   InputReceived: "input.received",
   InputDeadLettered: "input.dead_lettered",
   RunStarted: "run.started",
@@ -24,6 +26,11 @@ export const EventKind = {
   ToolResult: "tool.result",
   ApprovalRequested: "approval.requested",
   ApprovalDecided: "approval.decided",
+  ApprovalReplaced: "approval.replaced",
+  StepSuggested: "step.suggested",
+  StepFinished: "step.finished",
+  StepReplaced: "step.replaced",
+  ButtonPressed: "browser.button_pressed",
   EmailQueued: "email.queued",
   EmailSent: "email.sent",
   EmailSendFailed: "email.send_failed",
@@ -33,6 +40,12 @@ export type EventKind = ValueOf<typeof EventKind>;
 
 // EventSource only delivers named events to listeners registered for that name.
 export const ALL_EVENT_KINDS: EventKind[] = Object.values(EventKind);
+
+// Sent over the stream but never stored in the event log, so it has no seq.
+export const LiveEventKind = {
+  AgentTyping: "agent.typing",
+} as const;
+export type LiveEventKind = ValueOf<typeof LiveEventKind>;
 
 export const CaseStatus = {
   Open: "open",
@@ -44,13 +57,69 @@ export const CaseStatus = {
 } as const;
 export type CaseStatus = ValueOf<typeof CaseStatus>;
 
+export const FINISHED_CASE_STATUSES: ReadonlySet<CaseStatus> = new Set([CaseStatus.Won, CaseStatus.Lost, CaseStatus.Closed]);
+
 export const InputKind = {
   Message: "message",
   EmailReceived: "email_received",
   TimerFired: "timer_fired",
   ApprovalDecision: "approval_decision",
+  StepFinished: "step_finished",
 } as const;
 export type InputKind = ValueOf<typeof InputKind>;
+
+export const CaseType = {
+  Unsorted: "unsorted",
+  MedicalBill: "medical_bill",
+  Subscription: "subscription",
+  General: "general",
+} as const;
+export type CaseType = ValueOf<typeof CaseType>;
+
+export const AgentMode = {
+  Ask: "ask",
+  Auto: "auto",
+  FullAccess: "full_access",
+} as const;
+export type AgentMode = ValueOf<typeof AgentMode>;
+
+export const MediaType = {
+  Jpeg: "image/jpeg",
+  Png: "image/png",
+  Gif: "image/gif",
+  Webp: "image/webp",
+  Pdf: "application/pdf",
+  Text: "text/plain",
+} as const;
+export type MediaType = ValueOf<typeof MediaType>;
+
+export function isImage(mediaType: MediaType): boolean {
+  return mediaType.startsWith("image/");
+}
+
+// Mirrors src/recoup/files.py, which has the final say.
+export const MAX_FILE_BYTES = 4 * 1024 * 1024;
+export const MAX_FILES_PER_MESSAGE = 10;
+
+export const StepOutcome = {
+  Done: "done",
+  Stuck: "stuck",
+} as const;
+export type StepOutcome = ValueOf<typeof StepOutcome>;
+
+export const ConnectorName = {
+  Gmail: "gmail",
+  Outlook: "outlook",
+  GoogleDrive: "googledrive",
+  GoogleCalendar: "googlecalendar",
+} as const;
+export type ConnectorName = ValueOf<typeof ConnectorName>;
+
+export const FindingDecision = {
+  Open: "open",
+  Dismiss: "dismiss",
+} as const;
+export type FindingDecision = ValueOf<typeof FindingDecision>;
 
 export const InputSource = {
   Api: "api",
@@ -66,6 +135,7 @@ export const ApprovalStatus = {
   Pending: "pending",
   Approved: "approved",
   Rejected: "rejected",
+  Replaced: "replaced",
 } as const;
 export type ApprovalStatus = ValueOf<typeof ApprovalStatus>;
 
@@ -75,13 +145,30 @@ export const Decision = {
 } as const;
 export type Decision = ValueOf<typeof Decision>;
 
-// Tool names the agent can call: Chase's own (src/chase/agent/tools.py) and Deep Agents'
+// Tool names the agent can call: ReCoup's own (src/recoup/agent/*tools.py) and Deep Agents'
 // built-ins. Anything else falls back to a humanized tool name.
 export const AgentTool = {
   SendEmail: "send_email",
+  AskUserToDo: "ask_user_to_do",
+  AskToConnect: "ask_to_connect",
+  OpenPage: "open_page",
+  LookAtPage: "look_at_page",
+  Click: "click",
+  FillIn: "fill_in",
+  PressFinalButton: "press_final_button",
+  HandOverBrowser: "hand_over_browser",
   ScheduleFollowUp: "schedule_follow_up",
   UpdateCaseStatus: "update_case_status",
   GetCaseOverview: "get_case_overview",
+  SearchMailbox: "search_mailbox",
+  ReadEmailThread: "read_email_thread",
+  SearchOutlook: "search_outlook",
+  ReadOutlookEmail: "read_outlook_email",
+  SearchDrive: "search_drive",
+  ReadDriveFile: "read_drive_file",
+  ReadEmailAttachment: "read_email_attachment",
+  ReadOutlookAttachment: "read_outlook_attachment",
+  SearchCalendar: "search_calendar",
   WriteTodos: "write_todos",
   ListFiles: "ls",
   ReadFile: "read_file",
@@ -97,17 +184,33 @@ export type AgentTool = ValueOf<typeof AgentTool>;
 // so the step list doesn't repeat them.
 export const TOOLS_WITH_OWN_ENTRY: ReadonlySet<string> = new Set([
   AgentTool.SendEmail,
+  AgentTool.AskUserToDo,
+  AgentTool.AskToConnect,
   AgentTool.ScheduleFollowUp,
   AgentTool.UpdateCaseStatus,
+  AgentTool.PressFinalButton,
+  AgentTool.HandOverBrowser,
 ]);
 
-// Runs from before the playbook moved into the prompt read it from this virtual folder. Their
-// events are still in the log.
-export const SKILLS_PATH_PREFIX = "/skills/";
+export const BROWSER_TOOLS: ReadonlySet<string> = new Set([
+  AgentTool.OpenPage,
+  AgentTool.LookAtPage,
+  AgentTool.Click,
+  AgentTool.FillIn,
+  AgentTool.PressFinalButton,
+  AgentTool.HandOverBrowser,
+]);
+
+// Where the agent reads playbooks. Runs from before the rename used /skills/, and their events
+// are still in the log.
+export const PLAYBOOK_PATH_PREFIXES = ["/playbooks/", "/skills/"];
 
 // ---------------------------------------------------------------------------------------------
 // Web-only values
 // ---------------------------------------------------------------------------------------------
+
+// What the file picker offers. Photos the server can't take as they are get converted first.
+export const ATTACHABLE_TYPES = "image/*,application/pdf,text/*,.csv,.md,.eml";
 
 // What a case agent is doing, derived from the event log (lib/caseDigest.ts). Listed in the
 // order the home list sorts them: what needs the user first, finished cases last.
@@ -138,17 +241,23 @@ export type ConnectionStatus = ValueOf<typeof ConnectionStatus>;
 
 export const TimelineEntryKind = {
   CaseOpened: "case_opened",
+  CaseSorted: "case_sorted",
   UserMessage: "user_message",
   EmailReceived: "email_received",
   FollowUpDue: "follow_up_due",
   AgentWork: "agent_work",
   AgentMessage: "agent_message",
   DraftReady: "draft_ready",
+  DraftWithdrawn: "draft_withdrawn",
+  StepSuggested: "step_suggested",
+  StepFinished: "step_finished",
+  ButtonPressed: "button_pressed",
   Decision: "decision",
   EmailSent: "email_sent",
   EmailFailed: "email_failed",
   FollowUpScheduled: "follow_up_scheduled",
   StatusChanged: "status_changed",
+  ModeChanged: "mode_changed",
   Problem: "problem",
 } as const;
 export type TimelineEntryKind = ValueOf<typeof TimelineEntryKind>;
@@ -179,9 +288,10 @@ export const Hotkey = {
 export type Hotkey = ValueOf<typeof Hotkey>;
 
 export const STORAGE_KEYS = {
-  theme: "chase:theme",
-  newCaseDraft: "chase:draft:new-case",
-  caseMessageDraft: (caseId: string) => `chase:draft:${caseId}`,
+  theme: "recoup:theme",
+  newCaseDraft: "recoup:draft:new-case",
+  newCaseMode: "recoup:mode:new-case",
+  caseMessageDraft: (caseId: string) => `recoup:draft:${caseId}`,
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -203,7 +313,7 @@ export const AGENT_STATUS_LABELS: Record<AgentStatus, string> = {
 // "What happens next" for statuses where that adds something to the status itself. A
 // follow-up adds its date after the label.
 export const NEXT_STEP_LABELS: Partial<Record<AgentStatus, string>> = {
-  [AgentStatus.WaitingOnYou]: "Sends when you approve",
+  [AgentStatus.WaitingOnYou]: "Needs you first",
   [AgentStatus.Queued]: "Starts when a worker is free",
   [AgentStatus.FollowUpScheduled]: "Follows up",
   [AgentStatus.WaitingOnThem]: "Picks up when they reply",
@@ -221,6 +331,37 @@ export const CASE_STATUS_LABELS: Record<CaseStatus, string> = {
   [CaseStatus.NeedsAttention]: "needs attention",
 };
 
+export const CASE_TYPE_LABELS: Record<CaseType, string> = {
+  [CaseType.Unsorted]: "not sorted yet",
+  [CaseType.MedicalBill]: "a medical bill",
+  [CaseType.Subscription]: "a subscription",
+  [CaseType.General]: "a general refund",
+};
+
+export const AGENT_MODE_LABELS: Record<AgentMode, { name: string; description: string }> = {
+  [AgentMode.Ask]: { name: "Ask", description: "Also asks before looking in your accounts or opening a website." },
+  [AgentMode.Auto]: { name: "Auto", description: "Looks things up and uses websites by itself. Asks before every email and every final button." },
+  [AgentMode.FullAccess]: { name: "Full access", description: "Asks about nothing. Emails go straight out, and buttons get pressed." },
+};
+
+export const STEP_OUTCOME_LABELS: Record<StepOutcome, string> = {
+  [StepOutcome.Done]: "Done",
+  [StepOutcome.Stuck]: "I got stuck",
+};
+
+// What the agent hears when you turn down a connect card.
+export const DECLINED_TO_CONNECT = "I'd rather not connect it.";
+
+export const CONNECTOR_LABELS: Record<ConnectorName, { name: string; use: string }> = {
+  [ConnectorName.Gmail]: {
+    name: "Gmail",
+    use: "Finds bills, receipts and replies, spots charges to ask you about, and sends the emails you approve.",
+  },
+  [ConnectorName.Outlook]: { name: "Outlook", use: "Finds bills, receipts and replies. Can't send yet." },
+  [ConnectorName.GoogleDrive]: { name: "Google Drive", use: "Finds saved bills and contracts by what they contain." },
+  [ConnectorName.GoogleCalendar]: { name: "Google Calendar", use: "Checks when an appointment or booking was." },
+};
+
 export const INPUT_SOURCE_LABELS: Record<InputSource, string> = {
   [InputSource.Api]: "via the API",
   [InputSource.Web]: "from the web",
@@ -236,7 +377,7 @@ export const DECISION_LABELS: Record<Decision, string> = {
 };
 
 export const DECISION_ACTION_LABELS: Record<Decision, string> = {
-  [Decision.Approve]: "Approve and send",
+  [Decision.Approve]: "Approve",
   [Decision.Reject]: "Reject",
 };
 
@@ -246,8 +387,8 @@ export const DECISION_PENDING_LABELS: Record<Decision, string> = {
 };
 
 const DECISION_RESULTS: Record<Decision, string> = {
-  [Decision.Approve]: "Approved. Chase will send it shortly.",
-  [Decision.Reject]: "Rejected. Chase will revise the draft.",
+  [Decision.Approve]: "Approved. ReCoup is on it.",
+  [Decision.Reject]: "Rejected. ReCoup will take another look.",
 };
 
 // What the user sees right after a decision lands. `decidedVia` is unknown for a moment after
@@ -260,18 +401,18 @@ export const DECISION_NOTICES: Record<
   [DecisionNoticeReason.Conflict]: (decision, decidedVia) =>
     decision && decidedVia
       ? `Already ${DECISION_LABELS[decision].toLowerCase()} ${INPUT_SOURCE_LABELS[decidedVia]}. Your decision wasn't applied.`
-      : "Someone already decided this draft. Your decision wasn't applied.",
+      : "Someone already decided this. Your decision wasn't applied.",
   [DecisionNoticeReason.Elsewhere]: (decision, decidedVia) =>
     decision && decidedVia ? `${DECISION_LABELS[decision]} ${INPUT_SOURCE_LABELS[decidedVia]}.` : "",
 };
 
-export const DECIDE_ERROR_MESSAGE = "Couldn't reach Chase, so nothing was decided. Try again.";
+export const DECIDE_ERROR_MESSAGE = "Couldn't reach ReCoup, so nothing was decided. Try again.";
 
 export const CONNECTION_STATUS_LABELS: Record<ConnectionStatus, string> = {
   [ConnectionStatus.Connecting]: "Connecting",
   [ConnectionStatus.Live]: "Live",
   [ConnectionStatus.Reconnecting]: "Reconnecting",
-  [ConnectionStatus.Offline]: "Can't reach Chase",
+  [ConnectionStatus.Offline]: "Can't reach ReCoup",
 };
 
 export const AGENT_WORK_LABELS: Record<AgentWorkState, string> = {
@@ -282,9 +423,26 @@ export const AGENT_WORK_LABELS: Record<AgentWorkState, string> = {
 
 export const TOOL_STEP_LABELS: Record<AgentTool, string> = {
   [AgentTool.SendEmail]: "Drafted an email",
+  [AgentTool.AskUserToDo]: "Gave you a step",
+  [AgentTool.AskToConnect]: "Asked to connect an account",
+  [AgentTool.OpenPage]: "Opened",
+  [AgentTool.LookAtPage]: "Read the page",
+  [AgentTool.Click]: "Clicked on the page",
+  [AgentTool.FillIn]: "Filled in the page",
+  [AgentTool.PressFinalButton]: "Wants to press",
+  [AgentTool.HandOverBrowser]: "Handed you the browser",
   [AgentTool.ScheduleFollowUp]: "Scheduled a follow-up",
   [AgentTool.UpdateCaseStatus]: "Updated the case status",
   [AgentTool.GetCaseOverview]: "Reviewed the case",
+  [AgentTool.SearchMailbox]: "Searched your Gmail for",
+  [AgentTool.ReadEmailThread]: "Read an email thread in your Gmail",
+  [AgentTool.SearchOutlook]: "Searched your Outlook for",
+  [AgentTool.ReadOutlookEmail]: "Read an email in your Outlook",
+  [AgentTool.SearchDrive]: "Searched your Drive for",
+  [AgentTool.ReadDriveFile]: "Opened a file in your Drive",
+  [AgentTool.ReadEmailAttachment]: "Opened",
+  [AgentTool.ReadOutlookAttachment]: "Opened",
+  [AgentTool.SearchCalendar]: "Searched your calendar for",
   [AgentTool.WriteTodos]: "Planned next steps",
   [AgentTool.ListFiles]: "Looked through its notes",
   [AgentTool.ReadFile]: "Read",
@@ -295,26 +453,40 @@ export const TOOL_STEP_LABELS: Record<AgentTool, string> = {
   [AgentTool.Task]: "Asked a specialist",
 };
 
-export const PLAYBOOK_STEP_LABEL = "Checked the dispute playbook";
+export const PLAYBOOK_STEP_LABEL = "Checked a playbook";
 
 export const TIMELINE_LABELS: Record<TimelineEntryKind, string> = {
   [TimelineEntryKind.CaseOpened]: "Case opened",
+  [TimelineEntryKind.CaseSorted]: "Handling it as",
   [TimelineEntryKind.UserMessage]: "You",
   [TimelineEntryKind.EmailReceived]: "Email from",
   [TimelineEntryKind.FollowUpDue]: "Time to follow up",
   [TimelineEntryKind.AgentWork]: "Worked on the case",
-  [TimelineEntryKind.AgentMessage]: "Chase",
+  [TimelineEntryKind.AgentMessage]: "ReCoup",
   [TimelineEntryKind.DraftReady]: "Drafted an email to",
+  [TimelineEntryKind.DraftWithdrawn]: "Dropped that request, because something new came in",
+  [TimelineEntryKind.StepSuggested]: "Gave you a step",
+  [TimelineEntryKind.StepFinished]: "You answered the step",
+  [TimelineEntryKind.ButtonPressed]: "Pressed",
   [TimelineEntryKind.Decision]: "Decided",
   [TimelineEntryKind.EmailSent]: "Sent",
   [TimelineEntryKind.EmailFailed]: "Couldn't send",
   [TimelineEntryKind.FollowUpScheduled]: "Will follow up",
   [TimelineEntryKind.StatusChanged]: "Marked the case",
+  [TimelineEntryKind.ModeChanged]: "You switched to",
   [TimelineEntryKind.Problem]: "Something went wrong",
 };
 
+export const LOOKUP_REQUEST_LABEL = "Asked to look in your accounts";
+
 // Failures that reach the timeline outside an agent run.
 export const PROBLEM_LABELS: Record<typeof EventKind.RunFailed | typeof EventKind.InputDeadLettered, string> = {
-  [EventKind.RunFailed]: "A run stopped with an error. Chase will try again.",
-  [EventKind.InputDeadLettered]: "Chase gave up on an input after repeated failures.",
+  [EventKind.RunFailed]: "A run stopped with an error. ReCoup will try again.",
+  [EventKind.InputDeadLettered]: "ReCoup gave up on an input after repeated failures.",
 };
+
+// What Kernel's live view tells the page it's embedded in.
+export const LiveViewMessage = {
+  Playing: "KERNEL_PLAYING",
+  ConnectionFailed: "KERNEL_CONNECTION_FAILED",
+} as const;

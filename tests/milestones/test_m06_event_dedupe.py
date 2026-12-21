@@ -2,9 +2,9 @@
 
 from sqlalchemy import func, select
 
-from chase.events import append_event
-from chase.models import Event
-from chase.testing import make_case
+from recoup.events import append_event
+from recoup.models import Event
+from recoup.testing import make_case
 
 
 def test_same_dedupe_key_appends_once(database):

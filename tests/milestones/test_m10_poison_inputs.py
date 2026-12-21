@@ -2,10 +2,10 @@
 
 from sqlalchemy import select
 
-from chase.inbox import MAX_INPUT_ATTEMPTS, mark_input_failed, next_pending_input
-from chase.leases import claim_next_case
-from chase.models import Case, Event, InboxItem
-from chase.testing import make_case
+from recoup.inbox import MAX_INPUT_ATTEMPTS, mark_input_failed, next_pending_input
+from recoup.leases import claim_next_case
+from recoup.models import Case, Event, InboxItem
+from recoup.testing import make_case
 
 
 def test_failed_input_is_not_retried_immediately(database):

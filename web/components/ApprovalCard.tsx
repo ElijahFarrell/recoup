@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { PendingApproval } from "@/lib/caseDigest";
 import {
+  AgentTool,
   DECIDE_ERROR_MESSAGE,
   DECISION_ACTION_LABELS,
   DECISION_PENDING_LABELS,
@@ -18,7 +19,10 @@ import {
 } from "@/lib/constants";
 import { formatMoney, formatTimeAgo } from "@/lib/format";
 import { routes } from "@/lib/routes";
+import { approvalQuestion, isSendEmail } from "@/lib/timeline";
 import { EmailDraft } from "./EmailDraft";
+import { SendingNotice } from "./SendingNotice";
+import { ShowBrowserButton } from "./ShowBrowserButton";
 
 type ApprovalCardProps = {
   approval: PendingApproval;
@@ -31,6 +35,7 @@ type ApprovalCardProps = {
   onReject: (note: string) => void;
   onStartRejecting: () => void;
   onStopRejecting: () => void;
+  onShowBrowser?: () => void;
 };
 
 export function ApprovalCard({
@@ -44,11 +49,15 @@ export function ApprovalCard({
   onReject,
   onStartRejecting,
   onStopRejecting,
+  onShowBrowser,
 }: ApprovalCardProps) {
   const isDeciding = pendingDecision !== undefined;
+  const isEmail = approval.actionRequests.some(isSendEmail);
+  const isButton = approval.actionRequests.some((action) => action.name === AgentTool.PressFinalButton);
+  const question = approvalQuestion(approval.actionRequests[0]);
 
   return (
-    <Card size="sm" aria-label="Draft waiting for your approval">
+    <Card size="sm" aria-label="Waiting for your approval">
       <CardHeader>
         <CardTitle>
           {caseContext ? (
@@ -56,12 +65,12 @@ export function ApprovalCard({
               {caseContext.title}
             </Link>
           ) : (
-            "Send this email?"
+            question
           )}
         </CardTitle>
         <CardDescription>
-          Drafted <time dateTime={approval.requestedAt}>{formatTimeAgo(approval.requestedAt, now)}</time>. Nothing goes out until
-          you approve it.
+          Asked <time dateTime={approval.requestedAt}>{formatTimeAgo(approval.requestedAt, now)}</time>. Nothing happens
+          until you approve it.
         </CardDescription>
         {caseContext && caseContext.amountAtStake !== null && (
           <CardAction className="font-medium tabular-nums">{formatMoney(caseContext.amountAtStake)}</CardAction>
@@ -69,9 +78,12 @@ export function ApprovalCard({
       </CardHeader>
 
       <CardContent className="flex flex-col gap-3">
+        {caseContext && <p className="text-sm">{question}</p>}
         {approval.actionRequests.map((action, index) => (
           <EmailDraft key={index} action={action} />
         ))}
+        {isEmail && <SendingNotice />}
+        {isButton && <ShowBrowserButton caseId={approval.caseId} isOnHome={caseContext !== undefined} onShow={onShowBrowser} />}
         {hasDecideError && (
           <Alert variant="destructive">
             <AlertDescription>{DECIDE_ERROR_MESSAGE}</AlertDescription>
@@ -147,10 +159,10 @@ function RejectForm({ isPending, onReject, onCancel }: RejectFormProps) {
       />
       <div className="flex justify-end gap-2">
         <Button variant="ghost" onClick={onCancel} disabled={isPending}>
-          Keep the draft
+          Back
         </Button>
         <Button type="submit" disabled={isPending}>
-          {isPending ? DECISION_PENDING_LABELS[Decision.Reject] : "Reject and revise"}
+          {isPending ? DECISION_PENDING_LABELS[Decision.Reject] : "Reject"}
         </Button>
       </div>
     </form>

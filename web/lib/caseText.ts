@@ -5,8 +5,9 @@ const TITLE_MIN_SENTENCE_LENGTH = 24;
 
 // A new case is one free-text description. Its first sentence (or first line) becomes the
 // title; the whole text becomes the agent's first input, so nothing the user wrote is lost.
-export function titleFromDescription(description: string): string {
-  const firstLine = description.trim().split(/\r?\n/)[0]?.trim() ?? "";
+// With only files and no words, the first file's name has to do until the case is sorted.
+export function titleFromDescription(description: string, fallback = ""): string {
+  const firstLine = description.trim().split(/\r?\n/)[0]?.trim() || fallback;
   const sentenceEnd = firstLine.search(/[.!?](\s|$)/);
   const firstSentence = sentenceEnd >= TITLE_MIN_SENTENCE_LENGTH ? firstLine.slice(0, sentenceEnd) : firstLine;
   if (firstSentence.length <= TITLE_MAX_LENGTH) return firstSentence;

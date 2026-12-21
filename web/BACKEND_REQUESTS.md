@@ -103,7 +103,7 @@ outbound email is newer than the last inbound one.
 ## 7. Decide is compare-and-set (Milestone 8): in progress
 
 `POST /approvals/{id}` returns **409** when the approval isn't pending anymore. The backend work
-in `src/chase/approvals.py` is underway; nothing more is needed from the UI side.
+in `src/recoup/approvals.py` is underway; nothing more is needed from the UI side.
 
 **How the UI uses it:** a 409 hides the draft and says "Already approved from the terminal.
 Your decision wasn't applied." (who decided comes from the `approval.decided` event). A draft

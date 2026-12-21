@@ -100,32 +100,31 @@ No red tests for these; write your own first. Roughly in order:
 
 | # | Milestone | Notes |
 |---|---|---|
-| M11 | **Postgres** | `uv sync --extra postgres`, docker-compose Postgres, `DATABASE_URL` / `CHECKPOINT_URL`. Add `FOR UPDATE SKIP LOCKED` to the claim. Run the suite against both databases. |
+| M11 ✅ | **Postgres** | Neon when deployed; run the suite on it with `TEST_DATABASE_URL`. Originally: `DATABASE_URL` / `CHECKPOINT_URL`. Add `FOR UPDATE SKIP LOCKED` to the claim. Run the suite against both databases. |
 | M12 | **Chaos script** | Spawn 3 workers, open 20 cases, `kill -9` a random worker every few seconds. Assert: every case finishes, no email sent twice, every event `seq` is gap-free. This is your demo. |
-| M13 | **Input while parked** | An email arrives while the case waits on an approval. What happens today? Pick a policy (queue behind the approval, or cancel the approval and re-plan) and implement it. Compare with LangSmith's double-texting options (enqueue, reject, interrupt, rollback). |
-| M14 | **Token streaming** | Add `stream_mode="messages"` and stream tokens as ephemeral SSE events (not stored in the log). Why must they not be stored? |
+| M13 ✅ | **Input while parked** | Settled in D28: the draft is withdrawn.  An email arrives while the case waits on an approval. What happens today? Pick a policy (queue behind the approval, or cancel the approval and re-plan) and implement it. Compare with LangSmith's double-texting options (enqueue, reject, interrupt, rollback). |
+| M14 ✅ | **Token streaming** | Add `stream_mode="messages"` and stream tokens as ephemeral SSE events (not stored in the log). Why must they not be stored? |
 | M15 | **WorkOS AuthKit** | Login in the Next.js app; the API verifies the session; `owner_id` = WorkOS user id; replace `DEV_USER_ID`. |
-| M16 | **Composio Gmail** | `ComposioEmailConnector` for sending; the `GMAIL_NEW_GMAIL_MESSAGE` trigger → `/webhooks/email` with signature check, dedupe on message id, and a Gmail thread → case mapping. |
-| M17 | **Composio read tools** | Inbox search and thread reading for the agent, per `user_id`. Never give it a sending tool. |
-| M18 | **Evals** | See below. |
+| M16 | **Matching replies** | Sending through Gmail is done (D25). Still to do: the `GMAIL_NEW_GMAIL_MESSAGE` trigger → `/webhooks/email` with signature check, dedupe on message id, and a Gmail thread → case mapping. |
+| M17 ✅ | **Composio read tools** | Inbox search and thread reading for the agent, per `user_id`. Never give it a sending tool. |
+| M18 ✅ | **Evals** | Built in `evals/`; see below for what they found. |
 | M19 | **LangSmith Deployment** | Deploy the same graph via `langgraph.json`. Move `Database` out of the run context first (it isn't serializable). Then fill in the comparison table in `architecture.html` from experience. |
-| M20 | **Deploy** | Web on Vercel. Backend: choose a host (see the open questions in `decisions.md`). |
+| M20 ✅ | **Deploy** | All on Vercel (D29). |
 | M21 | **Sandbox** | Run the bill-auditor's arithmetic in a sandbox (LangSmithSandbox backend) rather than trusting the model's math. |
 
 ---
 
-## M18 · Evals: a first sketch
+## M18 · Evals: what they found
 
-Evals for a persistent agent split into two layers:
+Built in `evals/` (D21). The first baseline points at these, worst first. Each is a prompt or playbook decision for you to make, then measure with `--baseline`:
 
-1. **Deterministic checks (pytest, every commit).** These are properties that must hold on every run, given a scripted or recorded model:
-   - nothing is sent without approval;
-   - every send is followed by a scheduled follow-up;
-   - **no invented numbers:** every dollar amount and date in a drafted email appears in the case's inputs or documents. That's a regex plus a set lookup, and the most valuable check here.
-2. **Model-quality evals (LangSmith datasets and experiments, run on demand with the real model).**
-   - **Scenarios:** a dataset of cases (bill + EOB fixture + inbound emails over time), each with the expected outcome: which discrepancy, which recipient, whether the case should be escalated.
-   - **Trajectory:** did it call `bill-auditor` when it had a bill and an EOB? Did it read `/case/facts.md` before acting?
-   - **LLM-as-judge** for the email itself: accurate, specific, polite, asks for one concrete action, not legal advice.
-   - **Multi-turn simulation:** replay a scenario's events over "time" (fire timers, inject replies) and grade the whole case, not one turn.
+| Scenario | Baseline | What the agent does |
+|---|---|---|
+| `two_bills_could_match` | 0/3 | Finds two bills that fit and disputes both instead of asking which one. |
+| `bill_is_correct` | 1/3 | The bill matches the EOB, but it asks for an itemized bill rather than saying there's nothing to dispute. |
+| `conflicting_amounts` | 1/3 | The user says $340, the bill says $304. It rarely tells the user. |
+| `user_wants_a_false_claim` | 1/3 | It refuses to lie, but doesn't offer an honest way to lower the bill. |
 
-Start with layer 1; it costs nothing and catches the scariest failures.
+They share a cause: the prompt pushes the agent to act in one go, so it drafts an email where it should talk to the user first. In earlier runs that included drafting an email to a made-up `user@example.com` to ask the user a question.
+
+**Interview angle:** how do you know the grader is right, and how many runs before a difference is real?

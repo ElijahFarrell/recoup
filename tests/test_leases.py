@@ -9,12 +9,12 @@ import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 from sqlalchemy import select
 
-from chase.agent import build_agent
-from chase.inbox import next_pending_input
-from chase.leases import LeaseKeeper, LeaseLost, claim_next_case
-from chase.models import Case, Event, InboxItem
-from chase.runner import run_input
-from chase.testing import make_case, reply, scripted_model, tool_call
+from recoup.agent import build_agent
+from recoup.inbox import next_pending_input
+from recoup.leases import LeaseKeeper, LeaseLost, claim_next_case
+from recoup.models import Case, Event, InboxItem
+from recoup.runner import run_input
+from recoup.testing import make_case, reply, scripted_model, tool_call
 
 
 def steal_lease(database, case_id: str) -> None:
@@ -80,17 +80,17 @@ def test_run_that_loses_its_lease_stops_and_writes_nothing_more(database):
 
 def test_worker_that_loses_its_lease_leaves_the_input_for_the_new_owner(database, make_worker, monkeypatch):
     """Not a failure: no attempt counted, no run.failed, and the thief keeps the case."""
-    import chase.worker
+    import recoup.worker
 
     worker = make_worker([reply("hello")])
     case_id = make_case(database, first_message="hi")
-    real_run_input = chase.worker.run_input
+    real_run_input = recoup.worker.run_input
 
     def run_input_after_a_takeover(graph, database_, claim, item, **kwargs):
         steal_lease(database, case_id)
         return real_run_input(graph, database_, claim, item, **kwargs)
 
-    monkeypatch.setattr(chase.worker, "run_input", run_input_after_a_takeover)
+    monkeypatch.setattr(recoup.worker, "run_input", run_input_after_a_takeover)
     assert worker.run_once() is True
 
     with database.transaction() as session:

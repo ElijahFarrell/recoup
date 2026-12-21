@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { api, type ChaseCase } from "@/lib/api";
-import type { Decision } from "@/lib/constants";
+import { api, type RecoupCase } from "@/lib/api";
+import type { AgentMode, Decision, StepOutcome } from "@/lib/constants";
 import { queryKeys } from "@/lib/queryKeys";
 
 // Every write goes into the case's inbox and shows up as events. After each one, catch the
@@ -16,11 +16,29 @@ export function useDecideApproval() {
   });
 }
 
+type FinishStepVariables = { caseId: string; stepId: string; outcome: StepOutcome; note?: string };
+
+export function useFinishStep() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ caseId, stepId, outcome, note }: FinishStepVariables) => api.finishStep(caseId, stepId, outcome, note),
+    onSettled: (_step, _error, { caseId }) => queryClient.invalidateQueries({ queryKey: queryKeys.caseEvents(caseId) }),
+  });
+}
+
 export function useSendMessage(caseId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (text: string) => api.sendMessage(caseId, text),
+    mutationFn: ({ text, fileIds }: { text: string; fileIds: string[] }) => api.sendMessage(caseId, text, fileIds),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.caseEvents(caseId) }),
+  });
+}
+
+export function useSetMode(caseId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (mode: AgentMode) => api.setMode(caseId, mode),
+    onSuccess: (updatedCase: RecoupCase) => queryClient.setQueryData(queryKeys.case(caseId), updatedCase),
   });
 }
 
@@ -35,8 +53,8 @@ export function useSimulateInboundEmail(caseId: string) {
 export function useCreateCase() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ title, details }: { title: string; details: string }) => api.createCase(title, details),
-    onSuccess: (createdCase: ChaseCase) => {
+    mutationFn: api.createCase,
+    onSuccess: (createdCase: RecoupCase) => {
       queryClient.setQueryData(queryKeys.case(createdCase.id), createdCase);
       return queryClient.invalidateQueries({ queryKey: queryKeys.cases });
     },

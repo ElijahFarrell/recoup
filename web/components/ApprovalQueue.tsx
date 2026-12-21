@@ -16,9 +16,11 @@ type ApprovalQueueProps = {
   caseContexts?: Record<string, CaseContext>;
   // Shown when nothing is waiting. Without it, an empty queue renders nothing.
   emptyMessage?: string;
+  // Brings back the browser panel, while it's hidden.
+  onShowBrowser?: () => void;
 };
 
-export function ApprovalQueue({ pendingApprovals, approvalOutcomes, now, caseContexts, emptyMessage }: ApprovalQueueProps) {
+export function ApprovalQueue({ pendingApprovals, approvalOutcomes, now, caseContexts, emptyMessage, onShowBrowser }: ApprovalQueueProps) {
   const queue = useApprovalQueue(pendingApprovals, approvalOutcomes);
   const { activeApproval } = queue;
 
@@ -60,6 +62,7 @@ export function ApprovalQueue({ pendingApprovals, approvalOutcomes, now, caseCon
           onReject={queue.reject}
           onStartRejecting={queue.startRejecting}
           onStopRejecting={queue.stopRejecting}
+          onShowBrowser={onShowBrowser}
         />
       ) : (
         emptyMessage && <p className="text-sm text-muted-foreground">{emptyMessage}</p>

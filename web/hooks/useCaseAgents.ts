@@ -1,8 +1,8 @@
 import { useQueries, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { api, type ChaseCase, type ChaseEvent } from "@/lib/api";
+import { api, type RecoupCase, type RecoupEvent } from "@/lib/api";
 import { compareDigests, digestCase, type ApprovalOutcome, type CaseDigest } from "@/lib/caseDigest";
-import { AgentStatus, CaseStatus, ConnectionStatus, FINISHED_AGENT_STATUSES } from "@/lib/constants";
+import { AgentStatus, ConnectionStatus, FINISHED_AGENT_STATUSES, FINISHED_CASE_STATUSES } from "@/lib/constants";
 import { EMPTY_EVENT_LOG } from "@/lib/eventLog";
 import { queryKeys } from "@/lib/queryKeys";
 import { caseEventsQueryOptions } from "./caseEventsQuery";
@@ -12,11 +12,10 @@ import { caseEventsQueryOptions } from "./caseEventsQuery";
 // the last seq it holds. A cross-case stream would replace this (see BACKEND_REQUESTS.md).
 const OPEN_CASE_POLL_MS = 4_000;
 const FINISHED_CASE_POLL_MS = 60_000;
-const FINISHED_CASE_STATUSES: ReadonlySet<CaseStatus> = new Set([CaseStatus.Won, CaseStatus.Lost, CaseStatus.Closed]);
-const EMPTY_CASES: ChaseCase[] = [];
+const EMPTY_CASES: RecoupCase[] = [];
 
 // Defined once, outside the hook, so useQueries can keep the combined result stable.
-function pickEventLogs(results: UseQueryResult<ChaseEvent[]>[]): ChaseEvent[][] {
+function pickEventLogs(results: UseQueryResult<RecoupEvent[]>[]): RecoupEvent[][] {
   return results.map((result) => result.data ?? EMPTY_EVENT_LOG);
 }
 
@@ -32,15 +31,15 @@ export function useCaseAgents() {
   const cases = casesQuery.data ?? EMPTY_CASES;
 
   const eventLogs = useQueries({
-    queries: cases.map((chaseCase) => ({
-      ...caseEventsQueryOptions(queryClient, chaseCase.id),
-      refetchInterval: FINISHED_CASE_STATUSES.has(chaseCase.status) ? FINISHED_CASE_POLL_MS : OPEN_CASE_POLL_MS,
+    queries: cases.map((recoupCase) => ({
+      ...caseEventsQueryOptions(queryClient, recoupCase.id),
+      refetchInterval: FINISHED_CASE_STATUSES.has(recoupCase.status) ? FINISHED_CASE_POLL_MS : OPEN_CASE_POLL_MS,
     })),
     combine: pickEventLogs,
   });
 
   const digests = useMemo(
-    () => cases.map((chaseCase, index) => digestCase(chaseCase, eventLogs[index] ?? EMPTY_EVENT_LOG)).sort(compareDigests),
+    () => cases.map((recoupCase, index) => digestCase(recoupCase, eventLogs[index] ?? EMPTY_EVENT_LOG)).sort(compareDigests),
     [cases, eventLogs],
   );
 
@@ -58,9 +57,11 @@ export function useCaseAgents() {
     [digests],
   );
 
+  const pendingSteps = digests.flatMap((digest) => digest.pendingSteps);
+
   // What the approval queue shows above each draft: which case it's for, and what's at stake.
   const caseContexts = Object.fromEntries(
-    digests.map((digest) => [digest.chaseCase.id, { title: digest.chaseCase.title, amountAtStake: digest.amountAtStake }]),
+    digests.map((digest) => [digest.recoupCase.id, { title: digest.recoupCase.title, amountAtStake: digest.amountAtStake }]),
   );
 
   const openDigests = digests.filter((digest) => !FINISHED_AGENT_STATUSES.has(digest.agentStatus));
@@ -74,6 +75,7 @@ export function useCaseAgents() {
     finishedDigests,
     pendingApprovals,
     approvalOutcomes,
+    pendingSteps,
     caseContexts,
     connection: connectionFrom(casesQuery),
     isLoading: casesQuery.isPending,

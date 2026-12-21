@@ -1,21 +1,29 @@
-"""Shared fixtures. Everything runs offline: SQLite in a temp folder and a scripted model."""
+"""Shared fixtures. Everything runs offline: SQLite in a temp folder and a scripted model.
+
+Set TEST_DATABASE_URL to an empty Postgres to run the same tests against it: the deployed app
+uses Postgres, where concurrent writes behave differently.
+"""
+
+import os
 
 import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 
-from chase.agent import build_agent
-from chase.config import get_settings
-from chase.db import Database
-from chase.email import FakeEmailConnector
-from chase.testing import scripted_model
-from chase.worker import Worker
+from recoup.agent import build_agent
+from recoup.config import get_settings
+from recoup.db import Base, Database
+from recoup.email import FakeEmailConnector
+from recoup.testing import scripted_model
+from recoup.worker import Worker
 
 
 @pytest.fixture
-def database(tmp_path) -> Database:
-    test_database = Database(f"sqlite:///{tmp_path / 'chase.db'}")
+def database(tmp_path):
+    test_database = Database(os.environ.get("TEST_DATABASE_URL") or f"sqlite:///{tmp_path / 'recoup.db'}")
+    Base.metadata.drop_all(test_database.engine)
     test_database.create_tables()
-    return test_database
+    yield test_database
+    test_database.engine.dispose()
 
 
 @pytest.fixture
@@ -27,8 +35,8 @@ def connector() -> FakeEmailConnector:
 def make_worker(database, connector):
     """make_worker(script, checkpointer=None) → a Worker whose agent replays `script`."""
 
-    def factory(script, checkpointer=None, worker_id: str = "worker_test") -> Worker:
-        graph = build_agent(model=scripted_model(script), checkpointer=checkpointer or InMemorySaver())
-        return Worker(database=database, graph=graph, connector=connector, settings=get_settings(), worker_id=worker_id)
+    def factory(script, checkpointer=None, worker_id: str = "worker_test", orchestrator=None, browser=None) -> Worker:
+        graph = build_agent(model=scripted_model(script), checkpointer=checkpointer or InMemorySaver(), browser=browser)
+        return Worker(database=database, graph=graph, connector=connector, settings=get_settings(), worker_id=worker_id, orchestrator=orchestrator)
 
     return factory

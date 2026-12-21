@@ -2,10 +2,10 @@
 
 from sqlalchemy import select
 
-from chase.email import FakeEmailConnector
-from chase.models import Case, Event, OutboxMessage
-from chase.outbox import MAX_SEND_ATTEMPTS, deliver_pending, queue_email
-from chase.testing import make_case
+from recoup.email import FakeEmailConnector
+from recoup.models import Case, Event, OutboxMessage
+from recoup.outbox import MAX_SEND_ATTEMPTS, deliver_pending, queue_email
+from recoup.testing import make_case
 
 
 class FlakyConnector(FakeEmailConnector):

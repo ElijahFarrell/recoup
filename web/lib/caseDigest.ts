@@ -4,14 +4,17 @@
 // a matching approval.decided, scheduled follow-ups are timer.scheduled events whose timer hasn't
 // fired, and so on. Some of this would be cheaper as fields on the case (see BACKEND_REQUESTS.md).
 
-import type { ActionRequest, ChaseCase, ChaseEvent } from "./api";
+import type { ActionRequest, RecoupCase, RecoupEvent } from "./api";
 import { firstDollarAmount } from "./caseText";
 import {
   AGENT_STATUS_ORDER,
   AgentStatus,
+  BROWSER_TOOLS,
   CaseStatus,
+  type ConnectorName,
   Decision,
   EventKind,
+  FINISHED_CASE_STATUSES,
   InputKind,
   InputSource,
 } from "./constants";
@@ -24,31 +27,50 @@ export type PendingApproval = {
   requestedAt: string;
 };
 
+export type PendingStep = {
+  stepId: string;
+  caseId: string;
+  title: string;
+  instructions: string;
+  url: string;
+  textToPaste: string;
+  connector?: ConnectorName;
+  inBrowser: boolean;
+};
+
 export type ApprovalOutcome = { decision: Decision; via: InputSource; decidedAt: string };
 
 type FollowUp = { timerId: number; dueAt: string; reason: string };
 
 export type CaseDigest = {
-  chaseCase: ChaseCase;
+  recoupCase: RecoupCase;
   caseStatus: CaseStatus;
   summary: string;
   agentStatus: AgentStatus;
   amountAtStake: number | null;
   pendingApprovals: PendingApproval[];
   approvalOutcomes: Record<string, ApprovalOutcome>;
+  pendingSteps: PendingStep[];
+  // The agent is on a website right now.
+  isBrowsing: boolean;
+  // It has been on one, so there may still be a page to show.
+  hasUsedBrowser: boolean;
   nextFollowUp: FollowUp | null;
   lastEmailSent: { to: string; subject: string } | null;
   timeline: TimelineEntry[];
   lastActivityAt: string;
 };
 
-export function digestCase(chaseCase: ChaseCase, events: ChaseEvent[]): CaseDigest {
+export function digestCase(recoupCase: RecoupCase, events: RecoupEvent[]): CaseDigest {
   const pendingApprovals = new Map<string, PendingApproval>();
   const approvalOutcomes: Record<string, ApprovalOutcome> = {};
+  const unansweredSteps = new Map<string, PendingStep>();
   const scheduledFollowUps = new Map<number, FollowUp>();
   const unfinishedInputIds = new Set<number>();
   let latestStatusEvent: { status: CaseStatus; summary: string; at: string } | null = null;
   let isRunning = false;
+  let hasUsedBrowser = false;
+  let hasLatestRunUsedBrowser = false;
   let lastRunFailed = false;
   let firstMessageText: string | undefined;
   let lastEmailSent: CaseDigest["lastEmailSent"] = null;
@@ -70,6 +92,11 @@ export function digestCase(chaseCase: ChaseCase, events: ChaseEvent[]): CaseDige
       }
       case EventKind.RunStarted:
         isRunning = true;
+        hasLatestRunUsedBrowser = false;
+        break;
+      case EventKind.ToolCalled:
+        hasLatestRunUsedBrowser ||= BROWSER_TOOLS.has(event.payload.name);
+        hasUsedBrowser ||= hasLatestRunUsedBrowser;
         break;
       case EventKind.RunFinished:
       case EventKind.RunParked:
@@ -88,7 +115,7 @@ export function digestCase(chaseCase: ChaseCase, events: ChaseEvent[]): CaseDige
       case EventKind.ApprovalRequested:
         pendingApprovals.set(event.payload.approval_id, {
           approvalId: event.payload.approval_id,
-          caseId: chaseCase.id,
+          caseId: recoupCase.id,
           actionRequests: event.payload.action_requests,
           requestedAt: event.created_at,
         });
@@ -100,6 +127,25 @@ export function digestCase(chaseCase: ChaseCase, events: ChaseEvent[]): CaseDige
           via: event.payload.via,
           decidedAt: event.created_at,
         };
+        break;
+      case EventKind.ApprovalReplaced:
+        pendingApprovals.delete(event.payload.approval_id);
+        break;
+      case EventKind.StepSuggested:
+        unansweredSteps.set(event.payload.step_id, {
+          stepId: event.payload.step_id,
+          caseId: recoupCase.id,
+          title: event.payload.title,
+          instructions: event.payload.instructions,
+          url: event.payload.url,
+          textToPaste: event.payload.text_to_paste,
+          connector: event.payload.connector,
+          inBrowser: event.payload.in_browser ?? false,
+        });
+        break;
+      case EventKind.StepFinished:
+      case EventKind.StepReplaced:
+        unansweredSteps.delete(event.payload.step_id);
         break;
       case EventKind.EmailSent:
         lastEmailSent = { to: event.payload.to, subject: event.payload.subject };
@@ -117,14 +163,17 @@ export function digestCase(chaseCase: ChaseCase, events: ChaseEvent[]): CaseDige
 
   // Whichever is newer wins: the case row (refetched now and then) or the live status event.
   const statusSource: { status: CaseStatus; summary: string } =
-    latestStatusEvent && latestStatusEvent.at >= chaseCase.updated_at ? latestStatusEvent : chaseCase;
+    latestStatusEvent && latestStatusEvent.at >= recoupCase.updated_at ? latestStatusEvent : recoupCase;
   const caseStatus = statusSource.status;
   const summary = statusSource.summary;
   const nextFollowUp = [...scheduledFollowUps.values()].sort((first, second) => first.dueAt.localeCompare(second.dueAt))[0] ?? null;
 
+  // A finished case has nothing left for the user to do.
+  const pendingSteps = FINISHED_CASE_STATUSES.has(caseStatus) ? [] : [...unansweredSteps.values()];
+
   const agentStatus = deriveAgentStatus({
     caseStatus,
-    hasPendingApproval: pendingApprovals.size > 0,
+    needsUser: pendingApprovals.size > 0 || pendingSteps.length > 0,
     isRunning,
     lastRunFailed,
     hasQueuedInput: unfinishedInputIds.size > 0,
@@ -133,30 +182,33 @@ export function digestCase(chaseCase: ChaseCase, events: ChaseEvent[]): CaseDige
   });
 
   return {
-    chaseCase,
+    recoupCase,
     caseStatus,
     summary,
     agentStatus,
-    amountAtStake: firstDollarAmount(chaseCase.title) ?? firstDollarAmount(firstMessageText),
+    amountAtStake: firstDollarAmount(recoupCase.title) ?? firstDollarAmount(firstMessageText),
     pendingApprovals: [...pendingApprovals.values()],
     approvalOutcomes,
+    pendingSteps,
+    isBrowsing: isRunning && hasLatestRunUsedBrowser,
+    hasUsedBrowser,
     nextFollowUp,
     lastEmailSent,
     timeline: buildTimeline(events),
-    lastActivityAt: events.at(-1)?.created_at ?? chaseCase.created_at,
+    lastActivityAt: events.at(-1)?.created_at ?? recoupCase.created_at,
   };
 }
 
 function deriveAgentStatus(state: {
   caseStatus: CaseStatus;
-  hasPendingApproval: boolean;
+  needsUser: boolean;
   isRunning: boolean;
   lastRunFailed: boolean;
   hasQueuedInput: boolean;
   hasFollowUp: boolean;
   awaitingReply: boolean;
 }): AgentStatus {
-  if (state.hasPendingApproval) return AgentStatus.WaitingOnYou;
+  if (state.needsUser) return AgentStatus.WaitingOnYou;
   if (state.isRunning) return AgentStatus.Working;
   if (state.lastRunFailed || state.caseStatus === CaseStatus.NeedsAttention) return AgentStatus.NeedsAttention;
   if (state.hasQueuedInput) return AgentStatus.Queued;

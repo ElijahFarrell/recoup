@@ -1,0 +1,185 @@
+"""Every status, kind and source in ReCoup, defined once.
+
+They're StrEnums, so each member *is* its string value: it's stored in the database, sent
+over the API and compared with plain strings unchanged. Renaming a value is a data change
+(and the frontend mirrors these in web/lib/constants.ts), so treat the values as part of
+the wire format and the member names as free to change.
+"""
+
+from enum import StrEnum
+
+# Milestone (WorkOS AuthKit): replace with the signed-in user from the session.
+DEV_USER_ID = "dev-user"
+
+
+class CaseStatus(StrEnum):
+    OPEN = "open"  # the agent is working on it
+    WAITING = "waiting"  # waiting on someone else (the provider, the insurer)
+    WON = "won"
+    LOST = "lost"
+    CLOSED = "closed"
+    NEEDS_ATTENTION = "needs_attention"  # something failed and a human should look
+
+
+class CaseType(StrEnum):
+    """What kind of problem a case is. It decides which playbook the case agent gets."""
+
+    UNSORTED = "unsorted"  # just opened; the orchestrator picks a type before the first run
+    MEDICAL_BILL = "medical_bill"
+    SUBSCRIPTION = "subscription"
+    GENERAL = "general"  # refunds, deposits, late packages, anything without its own playbook
+
+
+# Folder names in agent/playbooks/, each holding a SKILL.md.
+PLAYBOOK_FOR_CASE_TYPE = {
+    CaseType.MEDICAL_BILL: "medical-bill-dispute",
+    CaseType.SUBSCRIPTION: "forgotten-subscription",
+    CaseType.GENERAL: "general-refund",
+}
+
+
+class AgentMode(StrEnum):
+    """What a case's agent may do without asking its user first."""
+
+    ASK = "ask"  # also asks before looking in a connected account or opening a web page
+    AUTO = "auto"  # looks things up by itself, asks before every email and every final button on a website
+    FULL_ACCESS = "full_access"  # asks about nothing; emails go straight out
+
+
+class MediaType(StrEnum):
+    """The kinds of file a user can attach."""
+
+    JPEG = "image/jpeg"
+    PNG = "image/png"
+    GIF = "image/gif"
+    WEBP = "image/webp"
+    PDF = "application/pdf"
+    TEXT = "text/plain"
+
+
+class InputKind(StrEnum):
+    MESSAGE = "message"
+    EMAIL_RECEIVED = "email_received"
+    TIMER_FIRED = "timer_fired"
+    APPROVAL_DECISION = "approval_decision"
+    STEP_FINISHED = "step_finished"
+
+
+class InputSource(StrEnum):
+    API = "api"
+    WEB = "web"
+    CLI = "cli"
+    EMAIL = "email"
+    SCHEDULER = "scheduler"
+    TEST = "test"
+
+
+class InboxStatus(StrEnum):
+    PENDING = "pending"
+    HELD = "held"  # a step's answer, kept until the approval the case is paused on is settled
+    DONE = "done"
+    DEAD = "dead"
+
+
+class TimerKind(StrEnum):
+    FOLLOW_UP = "follow_up"
+
+
+class TimerStatus(StrEnum):
+    SCHEDULED = "scheduled"
+    FIRED = "fired"
+
+
+class ApprovalStatus(StrEnum):
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    REPLACED = "replaced"  # the user wrote something new first, so the draft was withdrawn
+
+
+class Decision(StrEnum):
+    """What a human can answer to an approval. Also the HITL middleware's decision types."""
+
+    APPROVE = "approve"
+    REJECT = "reject"
+
+
+DECISION_TO_APPROVAL_STATUS = {
+    Decision.APPROVE: ApprovalStatus.APPROVED,
+    Decision.REJECT: ApprovalStatus.REJECTED,
+}
+
+
+class StepOutcome(StrEnum):
+    """How a guided step went: something only the user can do, like submitting a web form."""
+
+    DONE = "done"
+    STUCK = "stuck"
+
+
+class OutboxStatus(StrEnum):
+    PENDING = "pending"
+    SENDING = "sending"  # one relay has claimed it and is talking to the provider
+    SENT = "sent"
+    FAILED = "failed"
+
+
+class EventKind(StrEnum):
+    CASE_CREATED = "case.created"
+    CASE_SORTED = "case.sorted"
+    CASE_STATUS_CHANGED = "case.status_changed"
+    CASE_MODE_CHANGED = "case.mode_changed"
+    INPUT_RECEIVED = "input.received"
+    INPUT_DEAD_LETTERED = "input.dead_lettered"
+    RUN_STARTED = "run.started"
+    RUN_PARKED = "run.parked"
+    RUN_FINISHED = "run.finished"
+    RUN_FAILED = "run.failed"
+    AGENT_MESSAGE = "agent.message"
+    TOOL_CALLED = "tool.called"
+    TOOL_RESULT = "tool.result"
+    APPROVAL_REQUESTED = "approval.requested"
+    APPROVAL_DECIDED = "approval.decided"
+    APPROVAL_REPLACED = "approval.replaced"
+    STEP_SUGGESTED = "step.suggested"
+    STEP_FINISHED = "step.finished"
+    STEP_REPLACED = "step.replaced"
+    BUTTON_PRESSED = "browser.button_pressed"
+    EMAIL_QUEUED = "email.queued"
+    EMAIL_SENT = "email.sent"
+    EMAIL_SEND_FAILED = "email.send_failed"
+    TIMER_SCHEDULED = "timer.scheduled"
+
+
+class LiveEventKind(StrEnum):
+    """Sent over SSE but never stored in the event log (see live_reply.py)."""
+
+    AGENT_TYPING = "agent.typing"
+
+
+class ConnectorName(StrEnum):
+    """Accounts a user can connect. The values are Composio's toolkit names."""
+
+    GMAIL = "gmail"
+    OUTLOOK = "outlook"
+    GOOGLE_DRIVE = "googledrive"
+    GOOGLE_CALENDAR = "googlecalendar"
+
+
+CONNECTOR_LABELS = {
+    ConnectorName.GMAIL: "Gmail",
+    ConnectorName.OUTLOOK: "Outlook",
+    ConnectorName.GOOGLE_DRIVE: "Google Drive",
+    ConnectorName.GOOGLE_CALENDAR: "Google Calendar",
+}
+
+
+class FindingStatus(StrEnum):
+    NEW = "new"  # waiting for the user to say yes or no
+    OPENED = "opened"  # the user said yes; a case is working on it
+    DISMISSED = "dismissed"
+
+
+class FindingDecision(StrEnum):
+    OPEN = "open"
+    DISMISS = "dismiss"

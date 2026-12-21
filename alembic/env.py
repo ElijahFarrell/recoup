@@ -14,9 +14,9 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-from chase import models  # noqa: E402,F401  (registers Chase's tables)
-from chase.config import get_settings  # noqa: E402
-from chase.db import Base  # noqa: E402
+from recoup import models  # noqa: E402,F401  (registers ReCoup's tables)
+from recoup.config import get_settings  # noqa: E402
+from recoup.db import Base  # noqa: E402
 
 config.set_main_option("sqlalchemy.url", get_settings().database_url)
 target_metadata = Base.metadata

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Chase · system sketch v1</title>
+<title>ReCoup · system sketch v1</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -62,8 +62,8 @@
 </head>
 <body>
 <main>
-  <h1>Chase · system sketch v1</h1>
-  <p class="tagline">A durable case manager that chases refunds, billing errors and disputes for weeks, and asks before it speaks for you.</p>
+  <h1>ReCoup · system sketch v1</h1>
+  <p class="tagline">A durable case manager that wins back refunds, billing errors and disputes for weeks, and asks before it speaks for you.</p>
   <div class="legend">
     <span class="solid">we build it</span>
     <span class="dashed">external, or later</span>
@@ -78,25 +78,26 @@
       <tr><td>Agent loop</td><td>Deep Agents (<code>deepagents</code>) on LangGraph · model from <code>MODEL</code>, default <code>gateway:anthropic/claude-haiku-5.5</code> (Vercel AI Gateway)</td><td>now</td></tr>
       <tr><td>API + streaming</td><td>FastAPI · SSE over the event log, resumable with <code>Last-Event-ID</code></td><td>now</td></tr>
       <tr><td>Workers</td><td>Python worker processes: claim a case, heartbeat the lease, fence every write</td><td>now</td></tr>
-      <tr><td>Database</td><td>SQLite locally → Postgres (Neon) in production</td><td>now → later</td></tr>
+      <tr><td>Database</td><td>SQLite locally, Postgres (Neon) when deployed</td><td>now</td></tr>
       <tr><td>ORM + migrations</td><td>SQLAlchemy 2.0 + Alembic (explicit statements for claim, fence and outbox)</td><td>now</td></tr>
-      <tr><td>Checkpoints</td><td><code>langgraph-checkpoint-sqlite</code> → <code>langgraph-checkpoint-postgres</code></td><td>now → later</td></tr>
+      <tr><td>Checkpoints</td><td><code>langgraph-checkpoint-sqlite</code> locally, <code>langgraph-checkpoint-postgres</code> when deployed</td><td>now</td></tr>
       <tr><td>CLI</td><td>Typer</td><td>now</td></tr>
-      <tr><td>Email</td><td><code>EmailConnector</code> interface: fake connector now → Composio Gmail (trigger in, send from the outbox relay)</td><td>now → later</td></tr>
-      <tr><td>Agent tools</td><td>Composio toolkits, read-only for the agent (anything that acts goes through the outbox)</td><td>later</td></tr>
-      <tr><td>Web app</td><td>Next.js, deployed on Vercel</td><td>later</td></tr>
-      <tr><td>Auth</td><td>WorkOS AuthKit (user login; its user id is Composio's <code>user_id</code>)</td><td>later</td></tr>
+      <tr><td>Email</td><td><code>EmailConnector</code> interface: the outbox relay sends through the user's Gmail (Composio), or a fake without a key. Matching replies to cases comes later</td><td>now</td></tr>
+      <tr><td>Agent tools</td><td>Composio toolkits, read-only for the agent (anything that acts goes through the outbox): Gmail, Outlook, Drive, Calendar</td><td>now</td></tr>
+      <tr><td>Web app</td><td>Next.js on Vercel</td><td>now</td></tr>
+      <tr><td>Browser</td><td>A Chrome per user at Kernel. The agent reads and clicks; you sign in yourself and approve final buttons</td><td>now</td></tr>
+      <tr><td>Auth</td><td>Vercel's login wall now, for the owner only → WorkOS AuthKit (user login; its user id is Composio's <code>user_id</code>)</td><td>later</td></tr>
       <tr><td>Tracing</td><td>LangSmith</td><td>now (optional key)</td></tr>
       <tr><td>Evals</td><td>deterministic checks in pytest + LangSmith datasets and experiments</td><td>later (M18)</td></tr>
       <tr><td>Tests</td><td>pytest + a scripted fake chat model, fully offline</td><td>now</td></tr>
       <tr><td>Sandbox</td><td>LangSmithSandbox or Vercel Sandbox, for PDF parsing and bill math</td><td>later</td></tr>
-      <tr><td>Backend hosting</td><td><i>open:</i> container host (Fly, Railway), Vercel functions, or LangSmith Deployment</td><td>later</td></tr>
+      <tr><td>Backend hosting</td><td>Vercel: FastAPI in a function, a worker pass after each write, and a daily cron (D29). LangSmith Deployment is the comparison</td><td>now</td></tr>
     </tbody>
   </table>
 
   <h2>1 · The pieces</h2>
   <p class="caption">Every input, from any interface or from a timer, becomes a row in the case inbox. Only one agent run is active per case at a time. Everything the run does lands in Postgres, and interfaces watch the event log.</p>
-  <div class="canvas"><svg id="system" viewBox="0 0 1400 1000" role="img" aria-label="Chase system architecture diagram"></svg></div>
+  <div class="canvas"><svg id="system" viewBox="0 0 1400 1000" role="img" aria-label="ReCoup system architecture diagram"></svg></div>
 
   <h2>2 · Life of one case</h2>
   <p class="caption">Blue: something happens out in the world. Green: a short agent run (seconds). Gray: what's left in Postgres. Runs take seconds, and the waits between them last days.</p>
@@ -292,13 +293,13 @@ function sticky(parent, spec) {
   header(125, "INTERFACES"); header(415, "EDGE"); header(730, "ENGINE"); header(1140, "BRAIN");
 
   box(canvas, { x: 30, y: 80, w: 190, h: 76, fill: BLUE, title: "Web app", sub: "Next.js · WorkOS login" });
-  box(canvas, { x: 30, y: 180, w: 190, h: 76, fill: BLUE, title: "CLI", sub: "Typer · chase approve" });
+  box(canvas, { x: 30, y: 180, w: 190, h: 76, fill: BLUE, title: "CLI", sub: "Typer · recoup approve" });
   box(canvas, { x: 30, y: 280, w: 190, h: 76, fill: BLUE, title: "Inbound email", sub: "fake now · Composio trigger" });
   box(canvas, { x: 30, y: 380, w: 190, h: 76, dash: true, title: "Slack / SMS", sub: "later", subFill: MUTED });
   label(canvas, 125, 492, "→ commands in\n← SSE events out", { size: 15, fill: MUTED });
 
   roughRect(canvas, 290, 70, 250, 420, { fill: VIOLET });
-  label(canvas, 415, 102, "Chase API", { size: 21, weight: 700 });
+  label(canvas, 415, 102, "ReCoup API", { size: 21, weight: 700 });
   label(canvas, 415, 124, "FastAPI · checks WorkOS session", { size: 14, fill: "#3a3a3a" });
   label(canvas, 306, 165, [
     "POST /cases",

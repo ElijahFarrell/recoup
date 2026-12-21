@@ -2,9 +2,9 @@
 
 from sqlalchemy import func, select
 
-from chase.models import Event, OutboxMessage
-from chase.outbox import idempotency_key_for, queue_email
-from chase.testing import make_case
+from recoup.models import Event, OutboxMessage
+from recoup.outbox import idempotency_key_for, queue_email
+from recoup.testing import make_case
 
 
 def test_same_key_queues_one_email(database):

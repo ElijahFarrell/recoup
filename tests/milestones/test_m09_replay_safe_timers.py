@@ -4,10 +4,10 @@ from datetime import timedelta
 
 from sqlalchemy import func, select
 
-from chase.db import utc_now
-from chase.models import Timer
-from chase.testing import make_case
-from chase.timers import schedule_timer
+from recoup.db import utc_now
+from recoup.models import Timer
+from recoup.testing import make_case
+from recoup.timers import schedule_timer
 
 
 def test_same_key_schedules_one_timer(database):

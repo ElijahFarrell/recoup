@@ -9,8 +9,8 @@ import "./globals.css";
 const interfaceFont = Geist({ subsets: ["latin"], variable: "--font-geist" });
 
 export const metadata: Metadata = {
-  title: "Chase",
-  description: "Case agents that chase refunds and billing errors for you, and ask before they send anything.",
+  title: "ReCoup",
+  description: "Case agents that get your money back from billing errors, refunds and forgotten subscriptions, and ask before they send anything.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

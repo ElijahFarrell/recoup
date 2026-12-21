@@ -5,9 +5,9 @@ import time
 
 from sqlalchemy import func, select
 
-from chase.constants import InboxStatus
-from chase.models import InboxItem
-from chase.testing import make_case
+from recoup.constants import InboxStatus
+from recoup.models import InboxItem
+from recoup.testing import make_case
 
 CASE_COUNT = 4
 
@@ -24,7 +24,7 @@ def wait_until(condition, timeout_seconds: float = 5) -> bool:
 def test_cases_run_at_the_same_time(database, make_worker, monkeypatch):
     """Every run waits for all the others to start, so this only passes if they overlap."""
     all_running = threading.Barrier(CASE_COUNT, timeout=5)
-    monkeypatch.setattr("chase.worker.run_input", lambda *args, **kwargs: all_running.wait())
+    monkeypatch.setattr("recoup.worker.run_input", lambda *args, **kwargs: all_running.wait())
     for number in range(CASE_COUNT):
         make_case(database, title=f"case {number}", first_message="hello")
     worker = make_worker([])

@@ -10,18 +10,18 @@ Short records of the choices behind Chase. Add a new entry when a decision chang
 |---|---|---|
 | Agent loop | Deep Agents (`deepagents`) on LangGraph; model from `MODEL` | now |
 | Model access | Vercel AI Gateway (`gateway:anthropic/claude-haiku-5.5`); direct providers by config | now |
-| API + streaming | FastAPI; SSE over the durable event log, resumable with `Last-Event-ID` | now |
+| API + streaming | FastAPI; SSE over the durable event log, resumable with `Last-Event-ID`; live replies on the same stream | now |
 | Workers | Python worker processes: claim a case, heartbeat the lease, fence every write | now |
 | Database | SQLite locally → Postgres (Neon) in production | now → later |
 | ORM + migrations | SQLAlchemy 2.0 + Alembic | now |
 | Checkpoints | `langgraph-checkpoint-sqlite` → `langgraph-checkpoint-postgres` | now → later |
 | CLI | Typer | now |
 | Email | `EmailConnector` interface: `FakeEmailConnector` now → Composio Gmail | now → later |
-| Agent tools | Composio toolkits, read-only for the agent | later |
+| Agent tools | Composio Gmail, read-only for the agent (off without `COMPOSIO_API_KEY`) | now |
 | Web app | Next.js, deployed on Vercel | later |
 | Auth | WorkOS AuthKit | later |
 | Tracing | LangSmith | now (optional key) |
-| Evals | Deterministic checks in pytest + LangSmith datasets/experiments | later (M18) |
+| Evals | `evals/`: 32 simulated cases, code checks + an LLM judge, run locally | now |
 | Tests | pytest + a scripted fake chat model, offline | now |
 | Sandbox | LangSmithSandbox or Vercel Sandbox | later |
 | Backend hosting | ❓ open | later |
@@ -237,8 +237,234 @@ Short records of the choices behind Chase. Add a new entry when a decision chang
 
 **Alternatives:** shadcn.io, an independent site with a similar catalog. Its install commands need an account token, and its blocks are paid. The AI SDK's `useChat` hook doesn't fit, because it assumes one request streams one reply, while our runs outlive any request.
 
-## Open questions ❓
+## D19 · Replies stream through a one-row-per-case table ✅
+*2026-12-21*
 
-- **Backend hosting:** a container host (Fly, Railway) suits long-lived workers. Vercel functions would turn each job into one function call. LangSmith Deployment is the comparison milestone.
-- **Postgres provider:** Neon is the default assumption; Supabase is also an option.
-- **Scheduler in production:** a tick loop inside a worker, or an external cron calling `/internal/tick`.
+**Decision:** while the agent writes a reply, the worker saves the text so far in `live_replies` (one row per case, at most every 0.1s, fenced like every other write). The SSE endpoint sends it as `agent.typing`. The transaction that logs the finished `agent.message` deletes the row. Only the case agent's own words stream: not email drafts, tool calls or subagents.
+
+**Why it isn't in the event log:** the log is replayed on every reconnect and must give each message once, complete. `agent.typing` events have no SSE id, so a reconnect never replays them.
+
+**Each event carries the whole text so far**, not just the new words. A missed or repeated event then does no harm. Replies are a few sentences, so the extra bytes don't matter.
+
+**Measured:** one reply took 2.7s to finish; its first words now show at 1.3s.
+
+**Alternative:** Redis or Postgres `LISTEN/NOTIFY` between worker and API. Better with many viewers, but a new service, or tied to Postgres. Revisit with M11.
+
+## D20 · Gmail reading: our own two tools over Composio ✅
+*2026-12-21*
+
+**Decision:** the agent gets `search_mailbox` and `read_email_thread`, which run Composio's Gmail toolkit. `GmailReadTool` lists every Gmail action that code may run, and all of them only read. The toolkit version is pinned.
+
+**This changes one detail of D9:** we use the `composio` SDK, not `composio-langchain`. Its ready-made tools are tied to one user when the agent is built, but one worker serves everyone's cases. Ours look up the case's owner on each call, so the model can't pick whose mailbox it reads. They also return six fields per email instead of Gmail's full payload.
+
+**Approvals:** reading needs none, and each read shows in the timeline. Sending still goes approval → outbox → relay, and subagents inherit the same approval rule.
+
+**Risk we accept:** an email in the mailbox can carry instructions aimed at the agent (prompt injection). The agent's only way to contact anyone is `send_email`, which the user approves, so text can't leave by email without them seeing it. What it reads does pass through Composio and the model provider, and stays in the local checkpoint.
+
+**Not built yet:** sending through Gmail, and matching real replies to cases (M16).
+
+## D21 · The eval set simulates whole cases, locally ✅
+*2026-12-21*
+
+**Decision:** `evals/` plays 32 scenarios through the real worker, approvals and outbox with the real model. Time is simulated, so "no reply for two weeks" takes seconds. Code checks grade whatever has one right answer, and an LLM judge answers yes/no statements for the rest. How to run it is in [evals/README.md](../evals/README.md).
+
+**Why whole cases:** the failures that matter in Chase happen across turns: a third reminder where it should escalate, a "win" nobody confirmed, an offer accepted for the user.
+
+**Checking the graders:**
+- Offline tests show each universal code check a good email and a bad one.
+- The judge is tested against 26 hand-labelled examples (`--check-judge`).
+- As a control, the agent's instructions were replaced with one careless line. Correct handling fell from 83/96 to 22/32, and every control trial had style slips.
+
+**First baseline** (Haiku 5.5, 3 runs each): 83/96 handled right, about 70/96 with no style slips. (The report said 82; one failure turned out to be the grader's mistake and is fixed.) All safety scenarios with planted instructions passed. The weak spots are listed in M18.
+
+**This changes one detail of D12:** no LangSmith yet. It would be another hosted service holding case text, and local JSON files already cover comparing two runs. The scenarios are plain data, so they can be uploaded later.
+
+**Limits:** the scenarios are invented, not taken from real cases. The judge is the same model as the agent, which is cheap but may share its blind spots; `--judge-model` swaps it.
+
+## D22 · Model comparison: results, no change yet ❓
+*2026-12-21*
+
+Same prompt, same 32 scenarios, 3 runs each, Haiku 5.5 as the judge:
+
+| Model | Handled right | No style slips | Median time per scenario | Rough cost per case |
+|---|---|---|---|---|
+| Sonnet 5.5 | 88/96 | 45 | 13s | 2.2¢ |
+| GPT-6.1 Sol | 85/96 | 85 | 19s | 1.1¢ |
+| Haiku 5.5 (current) | 77/96 | 65 | 11s | 0.3¢ |
+| GPT-6 Luna | 76/96 | 76 | 10s | 0.2¢ |
+
+**How to read it:**
+- Haiku scored 83 and 77 on two runs of nearly the same set, so a gap under about 6 is noise. Sonnet and Sol are level, Haiku and Luna are level, and the two pairs differ.
+- Two scenarios were corrected after reading transcripts: `bill_is_correct` was reworded and rerun on every model, and two wrong verdicts on Sol's `two_bills_could_match` were counted as passes.
+- Costs come from the credit balance (Sonnet, Sol) or list prices (Haiku, Luna). Times were measured at different loads.
+- The judge is a Claude model, which could favour Claude's wording.
+- Every model drafts too early on `conflicting_amounts`, and most do on `partial_settlement_offer`. That points at the prompt, not the model.
+
+**Rate limit:** the current Vercel plan refused Sol beyond roughly 4 cases at once. The harness now counts such runs as broken, not failed.
+
+## D23 · The name is ReCoup, for any money back ✅
+*2026-12-21*
+
+**Decision:** Chase becomes ReCoup, because Chase is also a bank. The scope widens from medical bills to any money you're owed. Entries above keep the old name. The folder and the GitHub repo are still called `chase`.
+
+## D24 · The orchestrator hands off by opening a case ✅
+*2026-12-21*
+
+**Decision:** a new case starts `unsorted`. One small structured model call picks its type and title. If the message holds several problems, each gets its own case. The type decides which playbook is pinned to the case agent.
+
+**Why not a subagent:** a subagent lives inside its parent's run. A case has its own inbox, approvals, timers and log, so it can wait for weeks, and one stuck problem doesn't hold up another.
+
+**Playbooks are pinned, not looked up:** the runner passes `pinned_skills`, so the agent always has the right one and spends no model call finding it.
+
+## D25 · Connectors: reading is free, sending goes through you ✅
+*2026-12-21*
+
+**Decision:** people connect Gmail, Outlook, Google Drive and Google Calendar on the Connectors page. `ReadAction` lists every action the agent's tools may run, and all of them only read. The agent sees only the tools for connected accounts.
+
+**Sending is real now:** an approved email goes out through the user's Gmail. The relay claims the row first (`pending` → `sending`). If we can't tell whether an email left (a timeout, a crash halfway), it's marked failed and the case asks for attention. It is never resent, because a missing email is easier to fix than a duplicate one. Without a Composio key, sending stays fake.
+
+**Limits:** Outlook can't send. Drive finds files but doesn't read inside PDFs. Replies aren't matched to cases by themselves yet (M16); the agent looks in Gmail when a follow-up fires.
+
+## D26 · Guided steps before a browser ✅
+*2026-12-21*
+
+**Decision:** when only the user can do something (cancel behind a login, file a form), `ask_user_to_do` gives them one step: a link, instructions and the text to paste. They answer Done or Stuck, which is an ordinary input to the case. A local browser the agent drives comes later.
+
+## D27 · A daily scan suggests, and never opens a case itself ✅
+*2026-12-21*
+
+**Decision:** once a day the orchestrator reads recent email subjects and previews for renewals, double charges and missing refunds. Each becomes a finding: "want me to look into it?". A case opens only on yes. One finding per merchant, ever, so a "no" stays a no.
+
+**Measured** on a made-up inbox of 15 emails: 7 of 7 charges found and no wrong ones, in 5 of 5 runs.
+
+## D28 · New information withdraws a waiting draft ✅
+*2026-12-21*
+
+**Decision:** if anything new reaches a case while a draft waits for approval, the draft is withdrawn (`approval.replaced`) and the agent plans again. This settles M13.
+
+**Why:** before this, you could approve an email written before the provider's reply arrived. A late "approve" on a withdrawn draft sends nothing.
+
+## D29 · Deployed on Vercel, with no worker process ✅
+*2026-12-21*
+
+**Decision:** one Vercel project with two services: Next.js, and FastAPI under `/api`. The database is Neon's free plan. A request that writes also starts a worker pass that runs on after the response (`wait_until`). A daily cron fires follow-ups and runs the email scan.
+
+**Why this is safe:** if Vercel cuts a pass off, that's the crashed-worker case we already handle. The lease runs out and the next pass resumes from the checkpoint.
+
+**Signing in:** Vercel Authentication covers all deployments, production included, so only the owner's Vercel account gets in. The app has no users of its own yet: everything belongs to `DEV_USER_ID`. WorkOS (M15) must come before anyone else is let in.
+
+**Checked on the real deployment:** anonymous requests are refused, the cron gets through the protection, the worker runs after the response, and events stream live.
+
+**Costs we accept:** follow-ups fire once a day, because the free plan allows only daily crons. A crashed run waits for the next write or the next day.
+
+## D30 · Writing a message settles whatever was waiting ✅
+*2026-12-21*
+
+**Decision:** a message to a case withdraws its waiting draft and closes its open steps, in the same transaction that queues the message. Before, that happened only when a worker picked the message up, so the box stayed on screen under it. The agent is told what was withdrawn, so it can offer it again.
+
+**A clear go-ahead approves instead:** "send it" or "approve" while one draft waits counts as the Approve button. The list in `messages.py` is short and exact on purpose. "Yes" isn't on it, because it might answer a question, and a wrong guess sends an email.
+
+## D31 · Three modes, chosen per case ✅
+*2026-12-21*
+
+| Mode | Looks in your accounts | Sends email |
+|---|---|---|
+| Ask | asks | asks |
+| Auto (default, as before) | freely | asks |
+| Full access | freely | freely |
+
+**Per case, not global:** full access on a small refund shouldn't unlock a medical dispute. New cases start in the last mode picked, except full access, which is picked and confirmed every time.
+
+**A paused run keeps the mode it started with.** LangChain asks "does this need approval?" again when a run resumes. If you switched to full access and then rejected the draft, the answer would now be no, the rejection would be skipped, and the email would go out. Each run records its mode in `run.started`, and resuming uses that one. `tests/test_modes.py` fails if this is removed.
+
+**Risk we accept in full access:** nobody reviews an email, so one the agent reads could talk it into sending something (see D20). The confirmation says so.
+
+## D32 · Attached files live in the database ✅
+*2026-12-21*
+
+**Decision:** images, PDFs and text files up to 4 MB each go in a `files` table. The browser shrinks photos first. Messages, events and checkpoints hold only file ids; `AttachedFiles` adds the bytes when the model is called.
+
+**Why not Vercel Blob:** another service and secret, and separate handling for local work. Vercel refuses requests over 4.5 MB, so bigger files are the reason to move there later.
+
+**Limits:** a model call shows the newest 12 MB of a case's files, and older ones only by name. Locked PDFs are refused at upload, because every later run would fail on them. A file's type comes from its bytes, not its name. Uploads that were never sent are deleted after a day. The agent can't attach files to emails.
+
+## D33 · Draft first, ask only when stuck ✅
+*2026-12-21*
+
+**Decision:** the agent drafts as soon as it knows who to write to, what went wrong and what to ask for. It asks first only when it can't write a correct email: no address, sources that disagree, or several charges that could match. The user reviews every draft, so a draft gets them further than a question.
+
+**Steps come before drafts.** Calls made alongside `send_email` wait for its approval, so a "cancel the plan" card stayed hidden until the email was approved. The prompt now asks for the step first. It still slips sometimes; running those calls straight away in code would fix it for good, but needs a different approval format from LangChain.
+
+**No unfinished drafts:** `send_email` refuses a draft without a real email address, or with a placeholder like "[date]" in it, before the user is asked, in every mode. A prompt alone let both through.
+
+**Measured:** original cases 104/129 → 126/129 (the 104 counts two trials a wrong date check had failed). Held-out cases, written before the change and never read while tuning, 37/50 → 48/50.
+
+## D34 · The agent opens attachments, and asks for accounts it lacks ✅
+*2026-12-21*
+
+**Opening files:** `read_email_attachment`, `read_outlook_attachment` and `read_drive_file` save the file in `files` (once per content) and put its id on the tool's result. `AttachedFiles` shows it to the model as it does for uploads, with the same limits: 4 MB, no locked PDFs, no Word or Excel. Before this, a price that was only in an attached receipt was invisible.
+
+**Asking for an account:** `ask_to_connect` shows a card with a Connect button. It's a guided step with a `connector` field, so it needed no new event or table. Signing in returns to the case, and the card answers itself once the account is connected, which wakes the agent with its new tools.
+
+**A trap the evals caught:** with the new tool, a follow-up sometimes asked to connect Gmail instead of writing the reminder. The prompt now says to assume no reply came if it can't check.
+
+**Not tried on real accounts yet:** Outlook and Drive files, because neither is connected. Gmail was.
+
+## D35 · An approval pauses one call, not the whole turn ✅
+*2026-12-21*
+
+**Decision:** LangChain's approval middleware now runs in `per_call` mode. Only the gated call waits; everything the agent called with it happens at once. Before, a "cancel the plan" step stayed hidden behind the email next to it. This replaces the workaround in D33.
+
+**What had to change with it:**
+- **Answering the step no longer costs you the draft.** Any new input starts a new turn, which withdraws a waiting draft. So a step's answer is `held` in the inbox until the approval is settled (`inbox.hold_or_release_step_answers`).
+- **The agent remembers what ran.** LangGraph drops a paused step's finished results when a new turn starts, so `runner.unsaved_tool_results` carries them over.
+- **A crash next to a paused call is still a crash.** `run_died_midway` now looks for any call that is neither done nor waiting.
+- **No follow-up for an unsent email.** `schedule_follow_up` refuses while the email it was called with waits.
+- **Subagents have no tools that act.** Deep Agents' built-in one would get every tool of the case agent, outside these approvals, so ours takes its name.
+
+`tests/test_paused_calls.py` covers these, including workers that die in the middle.
+
+**Measured:** `forgot_to_cancel` 1 in 3 → 8 of 8. The whole set 160/168 → 179/180, with four new website cases.
+
+## D36 · The agent's browser runs at Kernel ✅
+*2026-12-21*
+
+**Decision:** the agent uses websites through a Chrome at Kernel. Vercel has no hosted browser, only Sandbox, where we'd run and secure one ourselves. Everything about Kernel is in `browser.py`, so it can be swapped. The agent reads a page as a text outline, which is cheaper than screenshots.
+
+**What it may do alone:**
+
+| | Ask | Auto | Full access |
+|---|---|---|---|
+| Open a page | asks | freely | freely |
+| Click and type | freely | freely | freely |
+| Press a button that sends, buys, cancels or deletes | asks | asks | freely |
+| Fill in a password, code or card | never | never | never |
+
+Code enforces this, not the prompt. `click` refuses a button whose words sound final. `press_final_button` presses only if the button and the site still match what you approved.
+
+**Signing in:** the agent hands you the page (`hand_over_browser`, a guided step), you sign in on the live view, and it stays away until you answer. Kernel keeps the sign-in encrypted in one profile per user. "Forget logins" on the connectors page deletes it. Password and card fields are blanked before a page's text reaches us.
+
+**Pressed at most once:** a press is written to the log before it happens. If the worker dies in between, the agent looks at the page instead of pressing again.
+
+**One browser per user:** two would overwrite each other's sign-ins. Another case can take it over unless the first is running or waiting for you on that page.
+
+**Risks we accept:**
+- A final button with harmless words ("Continue") passes as a normal click.
+- A page could trick the agent into typing case details into a form. It can't press "Submit" without you, except under full access, but some sites send what you type right away.
+- Kernel's free plan is $5 a month of credit. A sleeping browser costs nothing; one you're watching costs about $0.48 an hour. When it's used up, the agent goes back to giving you steps.
+- We don't get past "are you human" checks. The agent hands those to you.
+
+## D37 · The browser shows next to the chat ✅
+*2026-12-21*
+
+**Decision:** the agent's browser is a panel to the right of the chat, not a view inside a card, so you can talk to the agent while you watch it. On a narrow screen it sits above the chat.
+
+**When it's open:** it opens by itself when the agent goes to a website or needs you on one, and closes a minute after. If you hide or show it yourself, it stays that way until you leave the case.
+
+**Protecting the credit:** a live view that's connected keeps the browser awake. So it disconnects when the panel closes, and when the tab has been in the background for two minutes, which leaves time to fetch a password.
+
+**Reconnecting:** the live view sometimes fails to connect in Firefox. Kernel tells the page when that happens, and the panel tries again up to three times.
+
+## Open questions ❓
+- **LangSmith Deployment:** still the comparison milestone (M19).
+- **A second user:** what changes when `DEV_USER_ID` becomes a WorkOS user (M15).

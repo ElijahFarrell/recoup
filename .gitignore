@@ -19,3 +19,7 @@ web/node_modules/
 web/.next/
 web/next-env.d.ts
 *.tsbuildinfo
+
+# Vercel project link and pulled settings
+.vercel
+.env.local

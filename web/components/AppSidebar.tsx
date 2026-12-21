@@ -1,6 +1,6 @@
 "use client";
 
-import { InboxIcon, SquarePenIcon } from "lucide-react";
+import { InboxIcon, PlugIcon, SquarePenIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -31,8 +31,10 @@ export function AppSidebar() {
   const router = useRouter();
   const pathname = usePathname();
   const { setOpenMobile } = useSidebar();
-  const { openDigests, finishedDigests, pendingApprovals } = useCaseAgents();
+  const { openDigests, finishedDigests, pendingApprovals, pendingSteps } = useCaseAgents();
   useHotkeys({ [Hotkey.NewCase]: () => router.push(routes.newCase) });
+
+  const waitingCount = pendingApprovals.length + pendingSteps.length;
 
   // On a phone the sidebar covers the page, so following a link closes it.
   const closeOnMobile = () => setOpenMobile(false);
@@ -41,7 +43,7 @@ export function AppSidebar() {
     <Sidebar>
       <SidebarHeader>
         <Link href={routes.home} onClick={closeOnMobile} className="px-2 pt-2 pb-1 text-base font-semibold tracking-tight">
-          Chase
+          ReCoup
         </Link>
         <SidebarMenu>
           <SidebarMenuItem>
@@ -56,7 +58,13 @@ export function AppSidebar() {
               <InboxIcon />
               Waiting on you
             </SidebarMenuButton>
-            {pendingApprovals.length > 0 && <SidebarMenuBadge>{pendingApprovals.length}</SidebarMenuBadge>}
+            {waitingCount > 0 && <SidebarMenuBadge>{waitingCount}</SidebarMenuBadge>}
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton isActive={pathname === routes.connectors} render={<Link href={routes.connectors} onClick={closeOnMobile} />}>
+              <PlugIcon />
+              Connectors
+            </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
@@ -80,15 +88,15 @@ function CaseGroup({ label, digests, pathname, onNavigate }: CaseGroupProps) {
       <SidebarGroupLabel>{label}</SidebarGroupLabel>
       <SidebarGroupContent>
         <SidebarMenu>
-          {digests.map(({ chaseCase, agentStatus }) => (
-            <SidebarMenuItem key={chaseCase.id}>
+          {digests.map(({ recoupCase, agentStatus }) => (
+            <SidebarMenuItem key={recoupCase.id}>
               <SidebarMenuButton
-                isActive={pathname === routes.case(chaseCase.id)}
-                title={`${chaseCase.title} (${AGENT_STATUS_LABELS[agentStatus]})`}
-                render={<Link href={routes.case(chaseCase.id)} onClick={onNavigate} />}
+                isActive={pathname === routes.case(recoupCase.id)}
+                title={`${recoupCase.title} (${AGENT_STATUS_LABELS[agentStatus]})`}
+                render={<Link href={routes.case(recoupCase.id)} onClick={onNavigate} />}
               >
                 <StatusDot status={agentStatus} />
-                <span>{chaseCase.title}</span>
+                <span>{recoupCase.title}</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
           ))}

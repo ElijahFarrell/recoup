@@ -1,6 +1,7 @@
 "use client";
 
-import { SearchXIcon } from "lucide-react";
+import { GlobeIcon, SearchXIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
   MessageScroller,
   MessageScrollerButton,
@@ -10,6 +11,7 @@ import {
 } from "@/components/ui/message-scroller";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useBrowserPanel } from "@/hooks/useBrowserPanel";
 import { useCaseAgent } from "@/hooks/useCaseAgent";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useNow } from "@/hooks/useNow";
@@ -19,22 +21,32 @@ import { AgentStatus } from "@/lib/constants";
 import { formatMoney } from "@/lib/format";
 import { ApiUnreachable } from "./ApiUnreachable";
 import { ApprovalQueue } from "./ApprovalQueue";
+import { BrowserPanel } from "./BrowserPanel";
 import { Composer } from "./Composer";
+import { LiveReply } from "./LiveReply";
 import { NextStep } from "./NextStep";
 import { PageHeader } from "./PageHeader";
 import { SimulateEmailDialog } from "./SimulateEmailDialog";
+import { StepList } from "./StepList";
 import { StatusBadge } from "./StatusBadge";
 import { Timeline } from "./Timeline";
 
 export function CaseScreen({ caseId }: { caseId: string }) {
   const { digest, connection, isMissing, isUnreachable } = useCaseAgent(caseId);
+  const browserPanel = useBrowserPanel(digest);
   const now = useNow();
-  useDocumentTitle(digest?.chaseCase.title);
+  useDocumentTitle(digest?.recoupCase.title);
 
   return (
     <>
-      <PageHeader title={digest?.chaseCase.title ?? "Case"} connection={connection}>
+      <PageHeader title={digest?.recoupCase.title ?? "Case"} connection={connection}>
         {digest && <StatusBadge status={digest.agentStatus} />}
+        {browserPanel.show && (
+          <Button variant="ghost" size="sm" onClick={browserPanel.show}>
+            <GlobeIcon />
+            Show browser
+          </Button>
+        )}
       </PageHeader>
       {isMissing ? (
         <Empty>
@@ -54,25 +66,35 @@ export function CaseScreen({ caseId }: { caseId: string }) {
           <Skeleton className="h-24 w-full" />
         </div>
       ) : (
-        <>
-          <CaseStanding digest={digest} now={now} />
-          <MessageScrollerProvider autoScroll defaultScrollPosition="end">
-            <MessageScroller className="flex-1">
-              <MessageScrollerViewport>
-                <MessageScrollerContent className="mx-auto w-full max-w-3xl px-4 py-6">
-                  <Timeline entries={digest.timeline} now={now} />
-                  <ApprovalQueue pendingApprovals={digest.pendingApprovals} approvalOutcomes={digest.approvalOutcomes} now={now} />
-                </MessageScrollerContent>
-              </MessageScrollerViewport>
-              <MessageScrollerButton />
-            </MessageScroller>
-          </MessageScrollerProvider>
-          <div className="mx-auto w-full max-w-3xl shrink-0 px-4 pb-4">
-            <Composer caseId={caseId}>
-              {DEV_TOOLS_ENABLED && <SimulateEmailDialog caseId={caseId} lastEmailSent={digest.lastEmailSent} />}
-            </Composer>
+        // On a wide screen the browser is on the right. On a narrow one it sits above the chat.
+        <div className="flex min-h-0 flex-1 flex-col-reverse lg:flex-row">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+            <CaseStanding digest={digest} now={now} />
+            <MessageScrollerProvider autoScroll defaultScrollPosition="end">
+              <MessageScroller className="flex-1">
+                <MessageScrollerViewport>
+                  <MessageScrollerContent className="mx-auto w-full max-w-3xl px-4 py-6">
+                    <Timeline entries={digest.timeline} now={now} />
+                    <LiveReply caseId={caseId} />
+                    <StepList steps={digest.pendingSteps} onShowBrowser={browserPanel.show} />
+                    <ApprovalQueue pendingApprovals={digest.pendingApprovals} approvalOutcomes={digest.approvalOutcomes} now={now} />
+                  </MessageScrollerContent>
+                </MessageScrollerViewport>
+                <MessageScrollerButton />
+              </MessageScroller>
+            </MessageScrollerProvider>
+            <div className="mx-auto w-full max-w-3xl shrink-0 px-4 pb-4">
+              <Composer
+                caseId={caseId}
+                mode={digest.recoupCase.mode}
+                isAgentWaiting={digest.pendingApprovals.length + digest.pendingSteps.length > 0}
+              >
+                {DEV_TOOLS_ENABLED && <SimulateEmailDialog caseId={caseId} lastEmailSent={digest.lastEmailSent} />}
+              </Composer>
+            </div>
           </div>
-        </>
+          {browserPanel.isOpen && <BrowserPanel caseId={caseId} stepId={browserPanel.stepId} onHide={browserPanel.hide} />}
+        </div>
       )}
     </>
   );

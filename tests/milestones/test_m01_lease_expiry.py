@@ -2,10 +2,10 @@
 
 from datetime import timedelta
 
-from chase.db import utc_now
-from chase.leases import claim_next_case
-from chase.models import Case
-from chase.testing import make_case
+from recoup.db import utc_now
+from recoup.leases import claim_next_case
+from recoup.models import Case
+from recoup.testing import make_case
 
 
 def hold_lease(database, case_id: str, owner: str, expires_in: timedelta, version: int) -> None:

@@ -3,15 +3,15 @@
 import pytest
 from sqlalchemy import func, select
 
-from chase.approvals import ApprovalAlreadyDecided, decide, record_interrupt
-from chase.models import Approval, InboxItem
-from chase.testing import make_case
+from recoup.approvals import ApprovalAlreadyDecided, decide, record_interrupt
+from recoup.models import Approval, InboxItem
+from recoup.testing import make_case
 
 
 def test_second_decision_loses(database):
     case_id = make_case(database)
     with database.transaction() as session:
-        approval_id = record_interrupt(session, case_id, "interrupt-1", {"action_requests": [{"name": "send_email", "args": {}}]}).id
+        approval_id = record_interrupt(session, case_id, "interrupt-1", {"name": "send_email", "args": {}}).id
 
     with database.transaction() as session:
         decide(session, approval_id, "approve", via="web")

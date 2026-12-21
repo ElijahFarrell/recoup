@@ -4,10 +4,10 @@ import json
 
 from fastapi.testclient import TestClient
 
-from chase.api import create_app
-from chase.checkpointing import make_checkpointer
-from chase.cli import _parse_sse
-from chase.testing import make_case, reply, tool_call
+from recoup.api import create_app
+from recoup.checkpointing import make_checkpointer
+from recoup.cli import _parse_sse
+from recoup.testing import make_case, reply, tool_call
 
 
 def read_stream(client: TestClient, case_id: str, headers: dict | None = None) -> list[dict]:

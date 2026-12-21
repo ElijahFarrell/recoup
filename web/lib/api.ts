@@ -1,30 +1,61 @@
-// Thin client for the Chase API. The browser talks to it directly (CORS), including the SSE stream.
+// Thin client for the ReCoup API. The browser talks to it directly (CORS), including the SSE stream.
 
 import {
+  type AgentMode,
   ApprovalStatus,
   CaseStatus,
+  type CaseType,
+  type ConnectorName,
   Decision,
   EventKind,
+  type FindingDecision,
   InputKind,
   InputSource,
+  type LiveEventKind,
+  type MediaType,
+  type StepOutcome,
   type AgentTool,
 } from "./constants";
 import { API_URL } from "./config";
 
-export type ChaseCase = {
+export type RecoupCase = {
   id: string;
   title: string;
-  agent_type: string;
+  agent_type: CaseType;
   status: CaseStatus;
   summary: string;
+  mode: AgentMode;
   created_at: string;
   updated_at: string;
 };
+
+export type AttachedFile = { id: string; name: string; media_type: MediaType; size_bytes: number };
 
 export type ActionRequest = {
   name: AgentTool | string;
   args: Record<string, unknown>;
   description?: string;
+};
+
+export type Connector = { name: ConnectorName; connected: boolean };
+
+// `available` is false when the server has no Composio key: nothing can be connected, and
+// approved emails are only recorded.
+export type Connectors = { available: boolean; connectors: Connector[] };
+
+// `available` is false when the server has no Kernel key. `has_logins`: the agent has used the
+// browser before, so sites may still be signed in.
+export type AgentBrowser = { available: boolean; has_logins: boolean };
+
+// A charge the email scan wants to ask about.
+export type Finding = {
+  id: string;
+  merchant: string;
+  title: string;
+  reason: string;
+  case_type: CaseType;
+  case_id: string | null;
+  received_at: string;
 };
 
 type Approval = {
@@ -40,14 +71,17 @@ type Approval = {
 // The payload of each event kind, as written by the backend (runner.py, approvals.py, inbox.py,
 // outbox.py, timers.py, worker.py, agent/tools.py).
 type EventPayloads = {
-  [EventKind.CaseCreated]: { title: string; agent_type?: string };
+  [EventKind.CaseCreated]: { title: string; agent_type?: CaseType };
+  [EventKind.CaseSorted]: { title: string; agent_type: CaseType; other_cases: { id: string; title: string }[] };
   [EventKind.CaseStatusChanged]: { status: CaseStatus; summary: string };
+  [EventKind.CaseModeChanged]: { mode: AgentMode; source: InputSource };
   [EventKind.InputReceived]: {
     inbox_id: number;
     kind: InputKind;
     source: InputSource;
     // message
     text?: string;
+    files?: AttachedFile[];
     // email_received
     from_address?: string;
     subject?: string;
@@ -69,6 +103,21 @@ type EventPayloads = {
   [EventKind.ToolResult]: { name: string; tool_call_id: string; content: string };
   [EventKind.ApprovalRequested]: { approval_id: string; action_requests: ActionRequest[] };
   [EventKind.ApprovalDecided]: { approval_id: string; decision: Decision; via: InputSource };
+  [EventKind.ApprovalReplaced]: { approval_id: string };
+  [EventKind.StepSuggested]: {
+    step_id: string;
+    title: string;
+    instructions: string;
+    url: string;
+    text_to_paste: string;
+    // Set when the step is to connect this account.
+    connector?: ConnectorName;
+    // Set when the step happens on the page open in the agent's browser.
+    in_browser?: boolean;
+  };
+  [EventKind.StepFinished]: { step_id: string; outcome: StepOutcome; note: string | null };
+  [EventKind.StepReplaced]: { step_id: string };
+  [EventKind.ButtonPressed]: { button: string; site: string; what_happens: string };
   [EventKind.EmailQueued]: { outbox_id: number; to: string; subject: string };
   [EventKind.EmailSent]: { outbox_id: number; to: string; subject: string };
   [EventKind.EmailSendFailed]: { outbox_id: number; to?: string; subject?: string; error?: string };
@@ -76,9 +125,18 @@ type EventPayloads = {
 };
 
 // A discriminated union: switching on `event.kind` narrows `event.payload`.
-export type ChaseEvent = {
+export type RecoupEvent = {
   [Kind in EventKind]: { case_id: string; seq: number; kind: Kind; payload: EventPayloads[Kind]; created_at: string };
 }[EventKind];
+
+// The reply being written right now: its whole text so far, or "" when nothing is.
+export type AgentTypingEvent = {
+  case_id: string;
+  kind: typeof LiveEventKind.AgentTyping;
+  payload: { message_id: string | null; text: string };
+};
+
+const NOT_FOUND = 404;
 
 export class ApiError extends Error {
   constructor(
@@ -87,7 +145,23 @@ export class ApiError extends Error {
   ) {
     super(message);
   }
+
+  get isNotFound(): boolean {
+    return this.status === NOT_FOUND;
+  }
+
+  // The API's own explanation, when it gave one.
+  get detail(): string | undefined {
+    try {
+      const detail: unknown = JSON.parse(this.message).detail;
+      return typeof detail === "string" ? detail : undefined;
+    } catch {
+      return undefined; // not from our API, for example a proxy's error page
+    }
+  }
 }
+
+const NO_CONTENT = 204;
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_URL}${path}`, {
@@ -95,7 +169,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
   });
   if (!response.ok) throw new ApiError(response.status, await response.text());
-  return response.json() as Promise<T>;
+  return (response.status === NO_CONTENT ? undefined : await response.json()) as T;
 }
 
 // The stream endpoint replays everything after `after`, then keeps streaming. When the browser
@@ -104,8 +178,12 @@ export function caseEventStreamUrl(caseId: string, afterSeq: number): string {
   return `${API_URL}/cases/${caseId}/events?after=${afterSeq}`;
 }
 
+export function fileUrl(fileId: string): string {
+  return `${API_URL}/files/${fileId}`;
+}
+
 // The same endpoint with follow=false returns the backlog and closes: a one-shot catch-up.
-async function fetchEventsAfter(caseId: string, afterSeq: number): Promise<ChaseEvent[]> {
+async function fetchEventsAfter(caseId: string, afterSeq: number): Promise<RecoupEvent[]> {
   const response = await fetch(`${API_URL}/cases/${caseId}/events?after=${afterSeq}&follow=false`);
   if (!response.ok) throw new ApiError(response.status, await response.text());
   return parseServerSentEvents(await response.text());
@@ -113,7 +191,7 @@ async function fetchEventsAfter(caseId: string, afterSeq: number): Promise<Chase
 
 // Each SSE event is a block of `field: value` lines separated by a blank line. We only need
 // `data`, which holds the whole event as JSON (the `id` and `event` fields repeat seq and kind).
-function parseServerSentEvents(text: string): ChaseEvent[] {
+function parseServerSentEvents(text: string): RecoupEvent[] {
   return text
     .split(/\r?\n\r?\n/)
     .map((block) =>
@@ -124,26 +202,57 @@ function parseServerSentEvents(text: string): ChaseEvent[] {
         .join("\n"),
     )
     .filter((data) => data.length > 0)
-    .map((data) => JSON.parse(data) as ChaseEvent);
+    .map((data) => JSON.parse(data) as RecoupEvent);
 }
 
 export const api = {
-  listCases: () => request<ChaseCase[]>("/cases"),
-  getCase: (caseId: string) => request<ChaseCase>(`/cases/${caseId}`),
-  createCase: (title: string, details: string) =>
-    request<ChaseCase>("/cases", {
+  listCases: () => request<RecoupCase[]>("/cases"),
+  getCase: (caseId: string) => request<RecoupCase>(`/cases/${caseId}`),
+  createCase: ({ title, details, fileIds, mode }: { title: string; details: string; fileIds: string[]; mode: AgentMode }) =>
+    request<RecoupCase>("/cases", {
       method: "POST",
-      body: JSON.stringify({ title, details, source: InputSource.Web }),
+      body: JSON.stringify({ title, details, file_ids: fileIds, mode, source: InputSource.Web }),
     }),
-  sendMessage: (caseId: string, text: string) =>
-    request<{ inbox_id: number }>(`/cases/${caseId}/inputs`, {
+  sendMessage: (caseId: string, text: string, fileIds: string[]) =>
+    request<{ inbox_id: number | null }>(`/cases/${caseId}/inputs`, {
       method: "POST",
-      body: JSON.stringify({ text, source: InputSource.Web }),
+      body: JSON.stringify({ text, file_ids: fileIds, source: InputSource.Web }),
     }),
+  setMode: (caseId: string, mode: AgentMode) =>
+    request<RecoupCase>(`/cases/${caseId}/mode`, { method: "PUT", body: JSON.stringify({ mode, source: InputSource.Web }) }),
+  uploadFile: (name: string, content: Blob) =>
+    request<AttachedFile>(`/files?name=${encodeURIComponent(name)}`, {
+      method: "POST",
+      body: content,
+      headers: { "Content-Type": "application/octet-stream" },
+    }),
+  discardFile: (fileId: string) => request<void>(`/files/${fileId}`, { method: "DELETE" }),
   decideApproval: (approvalId: string, decision: Decision, message?: string) =>
     request<Approval>(`/approvals/${approvalId}`, {
       method: "POST",
       body: JSON.stringify({ decision, message: message || null, source: InputSource.Web }),
+    }),
+  finishStep: (caseId: string, stepId: string, outcome: StepOutcome, note?: string) =>
+    request<{ step_id: string }>(`/cases/${caseId}/steps/${stepId}`, {
+      method: "POST",
+      body: JSON.stringify({ outcome, note: note || null, source: InputSource.Web }),
+    }),
+  getBrowser: () => request<AgentBrowser>("/browser"),
+  // Where to watch and use the case's browser. With a step, a browser that closed opens again on its page.
+  viewBrowser: ({ caseId, stepId }: { caseId: string; stepId?: string }) =>
+    request<{ live_view_url: string }>(`/cases/${caseId}/browser/view${stepId ? `?step_id=${stepId}` : ""}`, { method: "POST" }),
+  forgetBrowserLogins: () => request<void>("/browser/logins", { method: "DELETE" }),
+  listConnectors: () => request<Connectors>("/connectors"),
+  // With a case id, signing in comes back to that case instead of the connectors page.
+  connect: ({ name, caseId }: { name: ConnectorName; caseId?: string }) =>
+    request<{ sign_in_url: string }>(`/connectors/${name}/connect${caseId ? `?case_id=${caseId}` : ""}`, { method: "POST" }),
+  disconnect: (name: ConnectorName) => request<void>(`/connectors/${name}`, { method: "DELETE" }),
+  listFindings: () => request<Finding[]>("/findings"),
+  scanEmail: () => request<{ new_findings: number }>("/findings/scan", { method: "POST" }),
+  decideFinding: (findingId: string, decision: FindingDecision) =>
+    request<Finding>(`/findings/${findingId}`, {
+      method: "POST",
+      body: JSON.stringify({ decision, source: InputSource.Web }),
     }),
   simulateInboundEmail: (caseId: string, email: { fromAddress: string; subject: string; body: string }) =>
     request<{ inbox_id: number }>("/webhooks/email", {

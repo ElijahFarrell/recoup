@@ -7,12 +7,18 @@ import {
   CircleCheckIcon,
   CircleXIcon,
   FlagIcon,
+  GaugeIcon,
   FolderOpenIcon,
+  HandIcon,
+  ListChecksIcon,
   type LucideIcon,
   MailIcon,
+  MousePointerClickIcon,
+  RouteIcon,
   SendIcon,
   SparklesIcon,
 } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Button } from "@/components/ui/button";
@@ -28,20 +34,28 @@ import {
   TraceLine,
   TraceTitle,
 } from "@/components/ui/trace";
-import { AgentWorkState, CASE_STATUS_LABELS, Decision, INPUT_SOURCE_LABELS, TIMELINE_LABELS, TimelineEntryKind } from "@/lib/constants";
+import { AgentWorkState, CASE_STATUS_LABELS, Decision, INPUT_SOURCE_LABELS, StepOutcome, TIMELINE_LABELS, TimelineEntryKind } from "@/lib/constants";
 import { formatClockTime, formatDate, formatDayHeading, formatDaysUntil, formatFullDateTime } from "@/lib/format";
 import {
   agentWorkHeadline,
   decisionSentence,
-  draftRecipient,
   groupEntriesByDay,
+  isSendEmail,
+  summarizeEntry,
   type AgentWorkEntry,
   type TimelineEntry,
 } from "@/lib/timeline";
+import { routes } from "@/lib/routes";
+import { AgentReply } from "./AgentReply";
+import { SentFiles } from "./AttachmentList";
 import { EmailDraft } from "./EmailDraft";
 
 // Older entries fold away so a weeks-long case still opens on what's recent.
 const RECENT_ENTRY_COUNT = 40;
+
+// MessageScrollerItem skips laying out off-screen items and guesses their height. Scrolling up to
+// one then swaps the guess for the real height, and Firefox and Safari jump by the difference.
+const ALWAYS_LAID_OUT = "[content-visibility:visible]";
 
 // The case so far: what people said as messages, what the agent did as trace lines between them.
 // Renders MessageScrollerItems, so it must sit inside a MessageScrollerContent.
@@ -65,7 +79,12 @@ export function Timeline({ entries, now }: { entries: TimelineEntry[]; now: numb
             <Separator className="flex-1" />
           </div>
           {day.entries.map((entry) => (
-            <MessageScrollerItem key={entry.id} messageId={entry.id} title={formatFullDateTime(entry.at)}>
+            <MessageScrollerItem
+              key={entry.id}
+              messageId={entry.id}
+              title={formatFullDateTime(entry.at)}
+              className={ALWAYS_LAID_OUT}
+            >
               <EntryBody entry={entry} now={now} />
             </MessageScrollerItem>
           ))}
@@ -80,6 +99,49 @@ function EntryBody({ entry, now }: { entry: TimelineEntry; now: number }) {
     case TimelineEntryKind.CaseOpened:
       return <EventLine icon={FolderOpenIcon} title={TIMELINE_LABELS[entry.kind]} />;
 
+    case TimelineEntryKind.CaseSorted:
+      return (
+        <EventLine
+          icon={RouteIcon}
+          title={summarizeEntry(entry)}
+          detail={
+            entry.otherCases.length > 0 && (
+              <ul>
+                {entry.otherCases.map((otherCase) => (
+                  <li key={otherCase.id}>
+                    Opened its own case for{" "}
+                    <Link href={routes.case(otherCase.id)} className="underline underline-offset-4">
+                      {otherCase.title}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )
+          }
+        />
+      );
+
+    case TimelineEntryKind.DraftWithdrawn:
+      return <EventLine icon={CircleXIcon} title={summarizeEntry(entry)} />;
+
+    case TimelineEntryKind.StepSuggested:
+      return (
+        <EventLine
+          icon={ListChecksIcon}
+          title={summarizeEntry(entry)}
+          detail={<p className="whitespace-pre-wrap">{[entry.instructions, entry.textToPaste].filter(Boolean).join("\n\n")}</p>}
+        />
+      );
+
+    case TimelineEntryKind.StepFinished:
+      return (
+        <EventLine
+          icon={entry.outcome === StepOutcome.Done ? CircleCheckIcon : CircleAlertIcon}
+          title={summarizeEntry(entry)}
+          detail={entry.note}
+        />
+      );
+
     case TimelineEntryKind.UserMessage:
       return (
         <Message align="end">
@@ -87,23 +149,18 @@ function EntryBody({ entry, now }: { entry: TimelineEntry; now: number }) {
             <MessageHeader>
               {INPUT_SOURCE_LABELS[entry.source]} · {formatClockTime(entry.at)}
             </MessageHeader>
-            <Bubble variant="secondary">
-              <BubbleContent className="whitespace-pre-wrap">{entry.text}</BubbleContent>
-            </Bubble>
+            {entry.files.length > 0 && <SentFiles files={entry.files} />}
+            {entry.text && (
+              <Bubble variant="secondary">
+                <BubbleContent className="whitespace-pre-wrap">{entry.text}</BubbleContent>
+              </Bubble>
+            )}
           </MessageContent>
         </Message>
       );
 
     case TimelineEntryKind.AgentMessage:
-      return (
-        <Message>
-          <MessageContent>
-            <Bubble variant="ghost">
-              <BubbleContent className="whitespace-pre-wrap">{entry.text}</BubbleContent>
-            </Bubble>
-          </MessageContent>
-        </Message>
-      );
+      return <AgentReply text={entry.text} />;
 
     case TimelineEntryKind.EmailReceived:
       return (
@@ -132,8 +189,8 @@ function EntryBody({ entry, now }: { entry: TimelineEntry; now: number }) {
     case TimelineEntryKind.DraftReady:
       return (
         <EventLine
-          icon={MailIcon}
-          title={`${TIMELINE_LABELS[entry.kind]} ${draftRecipient(entry)}`}
+          icon={entry.actionRequests.some(isSendEmail) ? MailIcon : HandIcon}
+          title={summarizeEntry(entry)}
           // While it's pending, the approval card below the timeline shows the draft.
           detail={!entry.isPending && entry.actionRequests.map((action, index) => <EmailDraft key={index} action={action} />)}
         />
@@ -147,6 +204,9 @@ function EntryBody({ entry, now }: { entry: TimelineEntry; now: number }) {
           detail={entry.note}
         />
       );
+
+    case TimelineEntryKind.ButtonPressed:
+      return <EventLine icon={MousePointerClickIcon} title={summarizeEntry(entry)} detail={entry.whatHappens} />;
 
     case TimelineEntryKind.EmailSent:
       return <EventLine icon={SendIcon} title={`${TIMELINE_LABELS[entry.kind]} “${entry.subject}” to ${entry.to}`} />;
@@ -167,6 +227,9 @@ function EntryBody({ entry, now }: { entry: TimelineEntry; now: number }) {
 
     case TimelineEntryKind.StatusChanged:
       return <EventLine icon={FlagIcon} title={`${TIMELINE_LABELS[entry.kind]} ${CASE_STATUS_LABELS[entry.status]}`} detail={entry.summary} />;
+
+    case TimelineEntryKind.ModeChanged:
+      return <EventLine icon={GaugeIcon} title={summarizeEntry(entry)} />;
 
     case TimelineEntryKind.Problem:
       return <EventLine isError icon={CircleAlertIcon} title={entry.text} detail={entry.detail} />;

@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { caseEventStreamUrl, type ChaseEvent } from "@/lib/api";
-import { ALL_EVENT_KINDS, ConnectionStatus } from "@/lib/constants";
+import { type AgentTypingEvent, caseEventStreamUrl, type RecoupEvent } from "@/lib/api";
+import { ALL_EVENT_KINDS, ConnectionStatus, EventKind, LiveEventKind } from "@/lib/constants";
 import { appendNewEvents, EMPTY_EVENT_LOG, lastSeqOf } from "@/lib/eventLog";
 import { queryKeys } from "@/lib/queryKeys";
 import { caseEventsQueryOptions, RETRY_UNTIL_LOADED_MS } from "./caseEventsQuery";
@@ -16,7 +16,10 @@ const MAX_RETRY_DELAY_MS = 30_000;
 // 3. On a dropped connection the browser reconnects by itself and sends Last-Event-ID, so the
 //    server resumes where we left off. If the browser gives up (an HTTP error closes the stream),
 //    reconnect ourselves with backoff, again from the last seq we hold.
-export function useCaseEventStream(caseId: string): { events: ChaseEvent[]; connection: ConnectionStatus } {
+//
+// The reply being written right now arrives on the same stream but isn't part of the log. It
+// goes in its own cache entry (see useLiveReply), so each new word re-renders only that reply.
+export function useCaseEventStream(caseId: string): { events: RecoupEvent[]; connection: ConnectionStatus } {
   const queryClient = useQueryClient();
   const eventsQuery = useQuery({
     ...caseEventsQueryOptions(queryClient, caseId),
@@ -29,21 +32,29 @@ export function useCaseEventStream(caseId: string): { events: ChaseEvent[]; conn
   useEffect(() => {
     if (!hasBacklog) return;
     const eventsKey = queryKeys.caseEvents(caseId);
+    const setLiveReply = (text: string) => queryClient.setQueryData(queryKeys.liveReply(caseId), text);
     let source: EventSource | null = null;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
     let retryDelayMs = FIRST_RETRY_DELAY_MS;
 
     const appendEvent = (message: MessageEvent<string>) => {
-      const event = JSON.parse(message.data) as ChaseEvent;
-      queryClient.setQueryData<ChaseEvent[]>(eventsKey, (existing) => appendNewEvents(existing, [event]));
+      const event = JSON.parse(message.data) as RecoupEvent;
+      queryClient.setQueryData<RecoupEvent[]>(eventsKey, (existing) => appendNewEvents(existing, [event]));
+      if (event.kind === EventKind.AgentMessage) setLiveReply("");
+      // Sorting renames the case and may open others. The mode can change in another window.
+      if (event.kind === EventKind.CaseSorted || event.kind === EventKind.CaseModeChanged) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.case(caseId) });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.cases });
+      }
     };
 
     const connect = () => {
-      const stream = new EventSource(caseEventStreamUrl(caseId, lastSeqOf(queryClient.getQueryData<ChaseEvent[]>(eventsKey))));
+      const stream = new EventSource(caseEventStreamUrl(caseId, lastSeqOf(queryClient.getQueryData<RecoupEvent[]>(eventsKey))));
       source = stream;
       stream.onopen = () => {
         setStreamStatus(ConnectionStatus.Live);
         retryDelayMs = FIRST_RETRY_DELAY_MS;
+        setLiveReply(""); // whatever was being written before a drop may be finished or abandoned
       };
       stream.onerror = () => {
         setStreamStatus(navigator.onLine ? ConnectionStatus.Reconnecting : ConnectionStatus.Offline);
@@ -52,12 +63,26 @@ export function useCaseEventStream(caseId: string): { events: ChaseEvent[]; conn
         retryDelayMs = Math.min(retryDelayMs * 2, MAX_RETRY_DELAY_MS);
       };
       for (const kind of ALL_EVENT_KINDS) stream.addEventListener(kind, appendEvent);
+      stream.addEventListener(LiveEventKind.AgentTyping, (message: MessageEvent<string>) =>
+        setLiveReply((JSON.parse(message.data) as AgentTypingEvent).payload.text),
+      );
     };
 
-    connect();
-    return () => {
+    // Nobody is reading a hidden tab, so don't hold a server connection open for it. Coming back
+    // reconnects from the last seq we hold, so nothing is missed.
+    const followVisibility = () => {
       clearTimeout(retryTimer);
       source?.close();
+      if (!document.hidden) connect();
+    };
+
+    followVisibility();
+    document.addEventListener("visibilitychange", followVisibility);
+    return () => {
+      document.removeEventListener("visibilitychange", followVisibility);
+      clearTimeout(retryTimer);
+      source?.close();
+      setLiveReply("");
     };
   }, [caseId, hasBacklog, queryClient]);
 

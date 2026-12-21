@@ -5,12 +5,12 @@ from datetime import timedelta
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from chase.api import create_app
-from chase.cli import _parse_sse
-from chase.db import utc_now
-from chase.models import Approval, OutboxMessage, Timer
-from chase.testing import reply, tool_call
-from chase.timers import fire_due_timers
+from recoup.api import create_app
+from recoup.cli import _parse_sse
+from recoup.db import utc_now
+from recoup.models import Approval, OutboxMessage, Timer
+from recoup.testing import reply, tool_call
+from recoup.timers import fire_due_timers
 
 DISPUTE_EMAIL = {
     "to_address": "billing@acme-health.example",
@@ -89,7 +89,7 @@ def test_follow_up_timer_wakes_the_case(database, make_worker):
         reply("No reply from Acme yet; drafting a follow-up."),
     ])
     client = TestClient(create_app(database))
-    case = client.post("/cases", json={"title": "Acme", "details": "Please chase Acme."}).json()
+    case = client.post("/cases", json={"title": "Acme", "details": "Please dispute Acme."}).json()
     worker.run_until_idle()
 
     assert fire_due_timers(database, now=utc_now() + timedelta(days=9)) == 0
@@ -106,7 +106,7 @@ def test_follow_up_timer_wakes_the_case(database, make_worker):
 def test_inbound_email_becomes_a_case_input(database, make_worker):
     worker = make_worker([reply("Noted."), reply("Acme says the duplicate was removed. Marking this won.")])
     client = TestClient(create_app(database))
-    case = client.post("/cases", json={"title": "Acme", "details": "Chase Acme please."}).json()
+    case = client.post("/cases", json={"title": "Acme", "details": "Dispute Acme please."}).json()
     worker.run_until_idle()
 
     response = client.post("/webhooks/email", json={

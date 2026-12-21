@@ -1,12 +1,14 @@
 import type { ActionRequest } from "@/lib/api";
+import { AgentTool } from "@/lib/constants";
 import { isSendEmail } from "@/lib/timeline";
 
-// An email that would go out in your name, exactly as it would be sent.
+// What the agent wants to do: an email exactly as it would be sent, a button on a website, or a lookup in your accounts.
 export function EmailDraft({ action }: { action: ActionRequest }) {
-  // Only send_email is gated today; show anything else as plain fields.
   const fields = isSendEmail(action)
     ? { To: action.args.to_address, Subject: action.args.subject }
-    : Object.fromEntries(
+    : action.name === AgentTool.PressFinalButton
+      ? { Button: String(action.args.button), Site: String(action.args.site), Then: String(action.args.what_happens) }
+      : Object.fromEntries(
         Object.entries(action.args).map(([field, value]) => [
           field.replaceAll("_", " "),
           typeof value === "string" ? value : JSON.stringify(value),

@@ -2,7 +2,7 @@
   "$comment": "For the LangSmith Deployment comparison milestone. Not used by the local runtime.",
   "dependencies": ["."],
   "graphs": {
-    "chase": "./src/chase/agent/graph.py:make_graph"
+    "recoup": "./src/recoup/agent/graph.py:make_graph"
   },
   "env": ".env"
 }
