@@ -205,6 +205,38 @@ Short records of the choices behind Chase. Add a new entry when a decision chang
 
 **Why:** cost while building and testing. For a stronger model, set `MODEL=gateway:anthropic/claude-opus-5.5` in `.env`. The M18 evals are the place to measure how much quality Haiku gives up on drafts and bill audits.
 
+## D17 · Speed: fewer model calls, no waiting between steps ✅
+*2026-12-21*
+
+**Decision:**
+- **The playbook is in the system prompt**, not a Deep Agents skill. As a skill, each new case spent a model call reading it. With several playbooks, pick one by the case's `agent_type`.
+- **Less output.** The agent no longer keeps `timeline.md` (the event log already does), writes `facts.md` only when it learns something, and keeps replies to two or three sentences. This narrows the notes in D11 to facts.
+- **Polling is every 0.1s** in the worker and the SSE endpoint (was 1s and 0.5s).
+- **One worker process runs 4 cases at once** (`chase worker --concurrency N`), one thread each, plus a scheduler thread so a long run never delays an approved email. Leases work per thread exactly as they do per process.
+- **Prompt caching** through the gateway (`caching: auto`). It didn't change latency measurably; it makes the repeated input cheaper.
+
+**Measured** (Haiku 5.5, medians or single walkthroughs, so treat them as rough):
+
+| | Before | After |
+|---|---|---|
+| Agent picks up a new input | 0.4–0.9s | about 0.15s |
+| First draft ready | about 8s | 7–8s (no real change) |
+| Reply after an approval | 2.5s | 1.0–1.6s |
+| 4 cases opened at once | one after another | all drafted in 7.8s |
+
+**What's left:** the first draft is one model call that writes 1,000–2,000 tokens, about half of them thinking. Lower reasoning effort cut thinking by roughly 40% and time by about 13% in a small sample. It waits for the M18 evals, because it may cost quality. Token streaming (M14) is what would make the wait feel short.
+
+**Tradeoff:** 0.1s polling is cheap on SQLite. On Postgres (M11), replace it with `LISTEN/NOTIFY` rather than having every worker poll ten times a second.
+
+## D18 · The web app is built from shadcn/ui components ✅
+*2026-12-21*
+
+**Decision:** Tailwind CSS v4 plus the official shadcn/ui (Base UI, the default "nova" style), including its chat pieces: `Message`, `Bubble`, `MessageScroller`, `Trace` and `InputGroup`. The component source is copied into `web/components/ui/`. Case agents are listed in a sidebar, and a case reads as a conversation with the approval card at the end. Hooks and `lib/` are unchanged in role: the UI still renders our own event log.
+
+**Why:** the owner didn't like the hand-made look and wanted prebuilt components for free.
+
+**Alternatives:** shadcn.io, an independent site with a similar catalog. Its install commands need an account token, and its blocks are paid. The AI SDK's `useChat` hook doesn't fit, because it assumes one request streams one reply, while our runs outlive any request.
+
 ## Open questions ❓
 
 - **Backend hosting:** a container host (Fly, Railway) suits long-lived workers. Vercel functions would turn each job into one function call. LangSmith Deployment is the comparison milestone.

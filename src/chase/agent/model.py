@@ -46,4 +46,7 @@ def resolve_model(model_spec: str) -> str | BaseChatModel:
         model=model_spec.split(":", 1)[1],
         base_url=GATEWAY_BASE_URL,
         api_key=os.environ[PROVIDER_KEY_ENV[GATEWAY_PROVIDER]],
+        # Every call on a case resends the prompt and conversation so far. Caching bills the
+        # repeated part at the provider's cheaper cache-read rate.
+        extra_body={"providerOptions": {"gateway": {"caching": "auto"}}},
     )

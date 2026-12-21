@@ -31,7 +31,10 @@ def serve(host: str = "127.0.0.1", port: int = 8000, reload: bool = False) -> No
 
 
 @app.command()
-def worker(scheduler: Annotated[bool, typer.Option(help="Also fire timers and relay the outbox.")] = True) -> None:
+def worker(
+    concurrency: Annotated[int, typer.Option(min=1, help="How many cases to run at once.")] = 4,
+    scheduler: Annotated[bool, typer.Option(help="Also fire timers and relay the outbox.")] = True,
+) -> None:
     """Run a worker: claims cases with pending inputs and runs the agent on them."""
     from .agent import build_agent
     from .agent.model import missing_key_env
@@ -51,7 +54,7 @@ def worker(scheduler: Annotated[bool, typer.Option(help="Also fire timers and re
         connector=FakeEmailConnector(),
         settings=settings,
         run_scheduler=scheduler,
-    ).run_forever()
+    ).run_forever(concurrency)
 
 
 @app.command("init-db")

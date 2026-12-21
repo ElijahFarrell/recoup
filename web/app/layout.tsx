@@ -1,14 +1,12 @@
 import type { Metadata } from "next";
-import { Literata, Schibsted_Grotesk } from "next/font/google";
+import { Geist } from "next/font/google";
+import { AppSidebar } from "@/components/AppSidebar";
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import { Providers } from "./providers";
 import "./globals.css";
 
-// The interface face. Exposed as a CSS variable; globals.css builds the font stacks.
-const interfaceFont = Schibsted_Grotesk({ subsets: ["latin"], variable: "--font-interface" });
-
-// The face for words people exchange: letters, replies, notes, case titles.
-const wordsFont = Literata({ subsets: ["latin"], variable: "--font-words", axes: ["opsz"] });
+const interfaceFont = Geist({ subsets: ["latin"], variable: "--font-geist" });
 
 export const metadata: Metadata = {
   title: "Chase",
@@ -17,13 +15,18 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    // suppressHydrationWarning: the theme script sets data-theme before React hydrates.
-    <html lang="en" className={`${interfaceFont.variable} ${wordsFont.variable}`} suppressHydrationWarning>
+    // suppressHydrationWarning: the theme script sets the dark class before React hydrates.
+    <html lang="en" className={interfaceFont.variable} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body>
-        <Providers>{children}</Providers>
+      <body className="antialiased">
+        <Providers>
+          <SidebarProvider>
+            <AppSidebar />
+            <SidebarInset className="h-svh min-w-0">{children}</SidebarInset>
+          </SidebarProvider>
+        </Providers>
       </body>
     </html>
   );

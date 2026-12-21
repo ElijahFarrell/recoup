@@ -1,43 +1,35 @@
 import Link from "next/link";
+import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@/components/ui/item";
 import type { CaseDigest } from "@/lib/caseDigest";
-import { AGENT_STATUS_LABELS } from "@/lib/constants";
 import { formatMoney, formatTimeAgo } from "@/lib/format";
 import { routes } from "@/lib/routes";
 import { summarizeEntry } from "@/lib/timeline";
 import { NextStep } from "./NextStep";
-import { StatusMark } from "./StatusMark";
-import styles from "./CaseList.module.css";
+import { StatusBadge } from "./StatusBadge";
 
 type CaseListProps = { openDigests: CaseDigest[]; finishedDigests: CaseDigest[]; now: number };
 
 export function CaseList({ openDigests, finishedDigests, now }: CaseListProps) {
   return (
-    <section aria-labelledby="cases-heading">
-      <h2 id="cases-heading" className={styles.heading}>
-        Cases
-      </h2>
-      {openDigests.length > 0 ? (
-        <ul className={styles.list}>
-          {openDigests.map((digest) => (
-            <CaseRow key={digest.chaseCase.id} digest={digest} now={now} />
-          ))}
-        </ul>
-      ) : (
-        <p className={styles.empty}>No open cases. Won and closed ones are below.</p>
-      )}
+    <>
+      <CaseSection title="Cases" digests={openDigests} now={now} />
+      <CaseSection title="Won and closed" digests={finishedDigests} now={now} />
+    </>
+  );
+}
 
-      {finishedDigests.length > 0 && (
-        <details className={styles.finished}>
-          <summary>
-            Won and closed <span className="tabular">{finishedDigests.length}</span>
-          </summary>
-          <ul className={styles.list}>
-            {finishedDigests.map((digest) => (
-              <CaseRow key={digest.chaseCase.id} digest={digest} now={now} />
-            ))}
-          </ul>
-        </details>
-      )}
+function CaseSection({ title, digests, now }: { title: string; digests: CaseDigest[]; now: number }) {
+  if (digests.length === 0) return null;
+  return (
+    <section className="flex flex-col gap-3" aria-label={title}>
+      <h2 className="text-sm font-medium text-muted-foreground">{title}</h2>
+      <ItemGroup className="gap-2">
+        {digests.map((digest) => (
+          <div key={digest.chaseCase.id} role="listitem">
+            <CaseRow digest={digest} now={now} />
+          </div>
+        ))}
+      </ItemGroup>
     </section>
   );
 }
@@ -45,28 +37,22 @@ export function CaseList({ openDigests, finishedDigests, now }: CaseListProps) {
 function CaseRow({ digest, now }: { digest: CaseDigest; now: number }) {
   const latestEntry = digest.timeline.at(-1);
   return (
-    <li>
-      <Link href={routes.case(digest.chaseCase.id)} className={styles.row}>
-        <span className={styles.title}>{digest.chaseCase.title}</span>
-        {digest.amountAtStake !== null && <span className={styles.amount}>{formatMoney(digest.amountAtStake)}</span>}
-        <span className={styles.meta}>
-          <span className={styles.status}>
-            <StatusMark status={digest.agentStatus} />
-            {AGENT_STATUS_LABELS[digest.agentStatus]}
-          </span>
-          {latestEntry && (
-            <>
-              <span className={styles.latest}>{summarizeEntry(latestEntry)}</span>
-              <time dateTime={latestEntry.at} className={styles.ago}>
-                {formatTimeAgo(latestEntry.at, now)}
-              </time>
-            </>
-          )}
-        </span>
-        <span className={styles.next}>
+    <Item variant="outline" render={<Link href={routes.case(digest.chaseCase.id)} />}>
+      <ItemContent className="min-w-0">
+        <ItemTitle className="block max-w-full truncate">{digest.chaseCase.title}</ItemTitle>
+        {latestEntry && (
+          <ItemDescription className="line-clamp-1">
+            {formatTimeAgo(latestEntry.at, now)} · {summarizeEntry(latestEntry)}
+          </ItemDescription>
+        )}
+        <span className="text-xs text-muted-foreground">
           <NextStep digest={digest} now={now} />
         </span>
-      </Link>
-    </li>
+      </ItemContent>
+      <ItemActions className="max-sm:basis-full">
+        {digest.amountAtStake !== null && <span className="font-medium tabular-nums">{formatMoney(digest.amountAtStake)}</span>}
+        <StatusBadge status={digest.agentStatus} />
+      </ItemActions>
+    </Item>
   );
 }

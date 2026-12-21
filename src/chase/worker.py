@@ -1,13 +1,17 @@
-"""The worker loop: fire timers, relay the outbox, then claim a case and run its inputs.
+"""The worker: fires timers, relays the outbox, claims cases and runs their inputs.
 
-Run as many workers as you like (`chase worker`, several terminals). Any worker can run
-any case; the lease makes sure only one runs a given case at a time.
+One process runs several cases at once, each on its own thread. A run is mostly waiting
+for the model, so threads are enough. Run as many processes as you like too (`chase
+worker`, several terminals): any thread can run any case, and the lease makes sure only
+one runs a given case at a time.
 """
 
 import logging
 import secrets
+import threading
 import time
 import traceback
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from .config import Settings, get_settings
@@ -34,16 +38,22 @@ class Worker:
     run_scheduler: bool = True
 
     def run_once(self) -> bool:
-        """One pass. Returns True if it did any work."""
-        did_work = False
-        if self.run_scheduler:
-            did_work |= fire_due_timers(self.database) > 0
-            did_work |= deliver_pending(self.database, self.connector) > 0
+        """One pass, on the calling thread. Returns True if it did any work."""
+        scheduler_worked = self.run_scheduler and self.run_scheduler_once()
+        return self.run_next_case() or scheduler_worked
 
+    def run_scheduler_once(self) -> bool:
+        """Fire due timers and send queued emails. Returns True if there were any."""
+        timers_fired = fire_due_timers(self.database)
+        emails_sent = deliver_pending(self.database, self.connector)
+        return timers_fired + emails_sent > 0
+
+    def run_next_case(self) -> bool:
+        """Claim one case and run its pending inputs. Returns False if no case was waiting."""
         with self.database.transaction() as session:
             claim = claim_next_case(session, self.worker_id, self.settings.lease_seconds)
         if claim is None:
-            return did_work
+            return False
 
         keeper = LeaseKeeper(
             self.database, claim,
@@ -92,8 +102,26 @@ class Worker:
                 return
         raise RuntimeError(f"worker still busy after {max_passes} passes")
 
-    def run_forever(self) -> None:
-        logger.info("%s started", self.worker_id)
+    def run_forever(self, concurrency: int) -> None:
+        """Run up to `concurrency` cases at once, plus the scheduler on a thread of its own
+        so a long run never delays an approved email."""
+        loops = [self.run_next_case] * concurrency
+        if self.run_scheduler:
+            loops.append(self.run_scheduler_once)
+        threads = [threading.Thread(target=self._repeat, args=(loop,), daemon=True) for loop in loops]
+        for thread in threads:
+            thread.start()
+        logger.info("%s started, up to %d cases at once", self.worker_id, concurrency)
+        for thread in threads:
+            thread.join()
+
+    def _repeat(self, do_work: Callable[[], bool]) -> None:
         while True:
-            if not self.run_once():
+            try:
+                did_work = do_work()
+            except Exception:
+                # A thread that died here would quietly shrink the worker, so log and retry.
+                logger.exception("%s: %s failed", self.worker_id, do_work.__name__)
+                did_work = False
+            if not did_work:
                 time.sleep(self.settings.idle_poll_seconds)

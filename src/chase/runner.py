@@ -39,7 +39,8 @@ def graph_input_for(item: InboxItem) -> dict[str, Any] | Command:
         text = f"[follow-up timer fired] {payload.get('reason', '')}"
     else:
         text = f"[{item.kind}] {json.dumps(payload)}"
-    return {"messages": [{"role": "user", "content": text}]}
+    # The model has no clock. Dating each input lets it work out deadlines and elapsed time.
+    return {"messages": [{"role": "user", "content": f"[{item.created_at:%Y-%m-%d}] {text}"}]}
 
 
 def _message_events(message: BaseMessage) -> list[tuple[str, dict[str, Any], str | None]]:

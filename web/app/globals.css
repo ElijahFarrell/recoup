@@ -1,225 +1,131 @@
-/*
-  Chase's look: a quiet desk with one sheet of paper on it.
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
-  - The interface is set in Schibsted Grotesk. The words people exchange (your notes, Chase's
-    messages, emails in and out, case titles in your own phrasing) are set in Literata.
-  - Only drafts that will go out in your name sit on paper: a raised white sheet. Nothing else
-    in the UI has a shadow.
-  - One accent, ledger green, means "yours to act on" and "money back". A signal red is kept for
-    things that broke.
-*/
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+    --font-heading: var(--font-geist);
+    --font-sans: var(--font-geist);
+    --color-sidebar-ring: var(--sidebar-ring);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar: var(--sidebar);
+    --color-chart-5: var(--chart-5);
+    --color-chart-4: var(--chart-4);
+    --color-chart-3: var(--chart-3);
+    --color-chart-2: var(--chart-2);
+    --color-chart-1: var(--chart-1);
+    --color-ring: var(--ring);
+    --color-input: var(--input);
+    --color-border: var(--border);
+    --color-destructive: var(--destructive);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-accent: var(--accent);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-muted: var(--muted);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-secondary: var(--secondary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary: var(--primary);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-popover: var(--popover);
+    --color-card-foreground: var(--card-foreground);
+    --color-card: var(--card);
+    --color-foreground: var(--foreground);
+    --color-background: var(--background);
+    --radius-sm: calc(var(--radius) * 0.6);
+    --radius-md: calc(var(--radius) * 0.8);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) * 1.4);
+    --radius-2xl: calc(var(--radius) * 1.8);
+    --radius-3xl: calc(var(--radius) * 2.2);
+    --radius-4xl: calc(var(--radius) * 2.6);
+}
 
 :root {
-  color-scheme: light dark;
-
-  --paper: light-dark(#f2f3f0, #121413);
-  --paper-hover: light-dark(#eaece8, #181b19);
-  --sheet: light-dark(#ffffff, #1b1e1c);
-  --ink: light-dark(#1a1d1b, #e6e9e5);
-  --graphite: light-dark(#5c625e, #9aa19c);
-  --rule: light-dark(#dadcd7, #2a2f2c);
-  --rule-strong: light-dark(#c3c7c1, #3b413d);
-  --accent: light-dark(#14684a, #62c69a);
-  --accent-strong: light-dark(#0e573d, #80d6af);
-  --on-accent: light-dark(#ffffff, #0b1f15);
-  --accent-wash: light-dark(#e2eee6, #16261d);
-  --signal: light-dark(#b42318, #f2786d);
-
-  --font-ui: var(--font-interface), ui-sans-serif, system-ui, sans-serif;
-  --font-prose: var(--font-words), ui-serif, Georgia, serif;
-
-  /* Type scale: a minor third around a 16px base. */
-  --text-xs: 0.8125rem;
-  --text-sm: 0.875rem;
-  --text-md: 1rem;
-  --text-letter: 1.0625rem;
-  --text-lg: 1.1875rem;
-  --text-xl: 1.5rem;
-  --text-2xl: 2rem;
-
-  --page-width: 47rem;
-  --page-gutter: clamp(1.125rem, 4vw, 2rem);
-  --radius-control: 7px;
-  --radius-sheet: 3px;
-  --shadow-sheet:
-    0 1px 1px light-dark(rgb(28 40 33 / 0.06), rgb(0 0 0 / 0.4)),
-    0 14px 36px -14px light-dark(rgb(28 40 33 / 0.22), rgb(0 0 0 / 0.7));
+    color-scheme: light;
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.145 0 0);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.145 0 0);
+    --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0.145 0 0);
+    --primary: oklch(0.205 0 0);
+    --primary-foreground: oklch(0.985 0 0);
+    --secondary: oklch(0.97 0 0);
+    --secondary-foreground: oklch(0.205 0 0);
+    --muted: oklch(0.97 0 0);
+    --muted-foreground: oklch(0.556 0 0);
+    --accent: oklch(0.97 0 0);
+    --accent-foreground: oklch(0.205 0 0);
+    --destructive: oklch(0.577 0.245 27.325);
+    --border: oklch(0.922 0 0);
+    --input: oklch(0.922 0 0);
+    --ring: oklch(0.708 0 0);
+    --chart-1: oklch(0.87 0 0);
+    --chart-2: oklch(0.556 0 0);
+    --chart-3: oklch(0.439 0 0);
+    --chart-4: oklch(0.371 0 0);
+    --chart-5: oklch(0.269 0 0);
+    --radius: 0.625rem;
+    --sidebar: oklch(0.985 0 0);
+    --sidebar-foreground: oklch(0.145 0 0);
+    --sidebar-primary: oklch(0.205 0 0);
+    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-accent: oklch(0.97 0 0);
+    --sidebar-accent-foreground: oklch(0.205 0 0);
+    --sidebar-border: oklch(0.922 0 0);
+    --sidebar-ring: oklch(0.708 0 0);
 }
 
-:root[data-theme="light"] {
-  color-scheme: light;
+.dark {
+    color-scheme: dark;
+    --background: oklch(0.145 0 0);
+    --foreground: oklch(0.985 0 0);
+    --card: oklch(0.205 0 0);
+    --card-foreground: oklch(0.985 0 0);
+    --popover: oklch(0.205 0 0);
+    --popover-foreground: oklch(0.985 0 0);
+    --primary: oklch(0.922 0 0);
+    --primary-foreground: oklch(0.205 0 0);
+    --secondary: oklch(0.269 0 0);
+    --secondary-foreground: oklch(0.985 0 0);
+    --muted: oklch(0.269 0 0);
+    --muted-foreground: oklch(0.708 0 0);
+    --accent: oklch(0.269 0 0);
+    --accent-foreground: oklch(0.985 0 0);
+    --destructive: oklch(0.704 0.191 22.216);
+    --border: oklch(1 0 0 / 10%);
+    --input: oklch(1 0 0 / 15%);
+    --ring: oklch(0.556 0 0);
+    --chart-1: oklch(0.87 0 0);
+    --chart-2: oklch(0.556 0 0);
+    --chart-3: oklch(0.439 0 0);
+    --chart-4: oklch(0.371 0 0);
+    --chart-5: oklch(0.269 0 0);
+    --sidebar: oklch(0.205 0 0);
+    --sidebar-foreground: oklch(0.985 0 0);
+    --sidebar-primary: oklch(0.488 0.243 264.376);
+    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-accent: oklch(0.269 0 0);
+    --sidebar-accent-foreground: oklch(0.985 0 0);
+    --sidebar-border: oklch(1 0 0 / 10%);
+    --sidebar-ring: oklch(0.556 0 0);
 }
 
-:root[data-theme="dark"] {
-  color-scheme: dark;
-}
-
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
-
-html {
-  -webkit-text-size-adjust: 100%;
-}
-
-body {
-  margin: 0;
-  min-height: 100dvh;
-  background: var(--paper);
-  color: var(--ink);
-  font-family: var(--font-ui);
-  font-size: var(--text-md);
-  line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
-}
-
-h1,
-h2,
-h3,
-p,
-ol,
-ul,
-dl,
-dd,
-blockquote,
-figure {
-  margin: 0;
-}
-
-ol,
-ul {
-  padding: 0;
-  list-style: none;
-}
-
-a {
-  color: inherit;
-}
-
-button,
-input,
-textarea {
-  font: inherit;
-  color: inherit;
-}
-
-button {
-  cursor: pointer;
-}
-
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
-  border-radius: 3px;
-}
-
-::selection {
-  background: var(--accent-wash);
-}
-
-.tabular {
-  font-variant-numeric: tabular-nums;
-}
-
-.page {
-  max-width: var(--page-width);
-  margin: 0 auto;
-  padding: 0 var(--page-gutter) 6rem;
-}
-
-/* Buttons: one filled action per view, the rest quiet. */
-.button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.625rem;
-  min-height: 2.5rem;
-  padding: 0 1rem;
-  border: 1px solid transparent;
-  border-radius: var(--radius-control);
-  background: none;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  text-decoration: none;
-  white-space: nowrap;
-  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
-}
-
-.button:disabled {
-  cursor: default;
-  opacity: 0.55;
-}
-
-.button-primary {
-  background: var(--accent);
-  color: var(--on-accent);
-}
-
-.button-primary:not(:disabled):hover {
-  background: var(--accent-strong);
-}
-
-.button-quiet {
-  border-color: var(--rule-strong);
-  color: var(--ink);
-}
-
-.button-quiet:not(:disabled):hover {
-  border-color: var(--graphite);
-}
-
-.button-bare {
-  min-height: auto;
-  padding: 0;
-  font-weight: 500;
-  color: var(--graphite);
-}
-
-.button-bare:not(:disabled):hover {
-  color: var(--ink);
-}
-
-/* Fields: the composer, the new-case box, the reject note. */
-.field {
-  display: block;
-  width: 100%;
-  padding: 0.75rem 0.875rem;
-  border: 1px solid var(--rule-strong);
-  border-radius: var(--radius-control);
-  background: var(--sheet);
-  line-height: 1.5;
-  resize: vertical;
-  field-sizing: content;
-  transition: border-color 120ms ease;
-}
-
-.field::placeholder {
-  color: var(--graphite);
-  opacity: 0.85;
-}
-
-.field:focus {
-  outline: none;
-  border-color: var(--accent);
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+    }
+  body {
+    @apply bg-background text-foreground;
+    }
+  html {
+    @apply font-sans;
+    }
 }

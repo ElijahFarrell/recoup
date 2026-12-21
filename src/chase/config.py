@@ -29,13 +29,13 @@ class Settings:
     api_url: str = "http://127.0.0.1:8000"
     cors_origins: list[str] = field(default_factory=lambda: ["http://localhost:3000"])
 
-    # Worker timing. Milestone 1 makes these matter.
+    # Worker timing.
     lease_seconds: int = 30
     heartbeat_seconds: int = 10
-    idle_poll_seconds: float = 1.0
+    idle_poll_seconds: float = 0.1
 
     # How often the SSE endpoint checks the event log for new rows.
-    event_poll_seconds: float = 0.5
+    event_poll_seconds: float = 0.1
 
 
 @cache

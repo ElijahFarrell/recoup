@@ -101,7 +101,8 @@ export const TOOLS_WITH_OWN_ENTRY: ReadonlySet<string> = new Set([
   AgentTool.UpdateCaseStatus,
 ]);
 
-// The agent reads its playbook from this virtual folder (src/chase/agent/graph.py).
+// Runs from before the playbook moved into the prompt read it from this virtual folder. Their
+// events are still in the log.
 export const SKILLS_PATH_PREFIX = "/skills/";
 
 // ---------------------------------------------------------------------------------------------

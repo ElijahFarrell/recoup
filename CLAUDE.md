@@ -26,6 +26,7 @@ Chase is a learning project. The owner learns by making the design decisions and
 - **Separate hooks from page logic.** Pages and components compose and render. Data fetching, SSE subscriptions and derived state live in hooks (`web/hooks/`), and API calls in `web/lib/`.
 - **Use TanStack Query (`useQuery`/`useMutation`) for server state:** case lists, case details, approvals. SSE events update the query cache, so the UI has one source of truth. Don't hand-roll fetch-plus-`useState` caches.
 - **`useMemo`/`useCallback` only where they help:** expensive derivations (turning the event log into a timeline, for example) or stable references passed to memoized children and effect dependencies. Don't memoize trivial values.
+- **Build UI from shadcn/ui** (`web/components/ui/`, added with `npx shadcn@latest add <name>`) and Tailwind classes. Don't hand-write a control or a CSS file for something it already has, and keep edits out of `components/ui/`.
 - Event kinds, statuses and their labels come from `web/lib/constants.ts`, never inline strings.
 
 ## Workflow

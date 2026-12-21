@@ -1,15 +1,15 @@
 "use client";
 
+import { Skeleton } from "@/components/ui/skeleton";
 import { useCaseAgents } from "@/hooks/useCaseAgents";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useNow } from "@/hooks/useNow";
 import { formatMoney } from "@/lib/format";
 import { ApiUnreachable } from "./ApiUnreachable";
-import { AppHeader } from "./AppHeader";
 import { ApprovalQueue } from "./ApprovalQueue";
 import { CaseList } from "./CaseList";
-import { NewCaseForm } from "./NewCaseForm";
-import styles from "./HomeScreen.module.css";
+import { NewCaseIntro } from "./NewCaseIntro";
+import { PageHeader } from "./PageHeader";
 
 export function HomeScreen() {
   const agents = useCaseAgents();
@@ -18,24 +18,17 @@ export function HomeScreen() {
   useDocumentTitle(waitingCount > 0 ? `${waitingCount} waiting on you` : undefined);
 
   return (
-    <div className="page">
-      <AppHeader connection={agents.connection} />
-      <main>
+    <>
+      <PageHeader title="Home" connection={agents.connection} />
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         {agents.isLoading ? (
-          <p className={styles.quiet}>Loading your cases…</p>
+          <LoadingCases />
         ) : agents.loadError && agents.digests.length === 0 ? (
           <ApiUnreachable />
         ) : agents.digests.length === 0 ? (
-          <div className={styles.firstCase}>
-            <h1>Open your first case</h1>
-            <p>
-              Describe a bill, refund or charge that&apos;s wrong. A case agent drafts the emails, asks before sending anything
-              in your name, and keeps following up until the money&apos;s back.
-            </p>
-            <NewCaseForm />
-          </div>
+          <NewCaseIntro title="Open your first case" />
         ) : (
-          <>
+          <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-8">
             <MoneyLine inDispute={agents.moneyInDispute} recovered={agents.moneyRecovered} openCount={agents.openDigests.length} />
             <ApprovalQueue
               pendingApprovals={agents.pendingApprovals}
@@ -45,33 +38,31 @@ export function HomeScreen() {
               emptyMessage="Nothing needs you right now. Your agents keep working and ask before they send anything in your name."
             />
             <CaseList openDigests={agents.openDigests} finishedDigests={agents.finishedDigests} now={now} />
-          </>
+          </div>
         )}
-      </main>
+      </div>
+    </>
+  );
+}
+
+function LoadingCases() {
+  return (
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-8" role="status" aria-label="Loading your cases">
+      <Skeleton className="h-6 w-64" />
+      <Skeleton className="h-40 w-full" />
+      <Skeleton className="h-16 w-full" />
+      <Skeleton className="h-16 w-full" />
     </div>
   );
 }
 
 // One sentence about the money, in place of a dashboard.
 function MoneyLine({ inDispute, recovered, openCount }: { inDispute: number | null; recovered: number | null; openCount: number }) {
-  const caseWord = openCount === 1 ? "case" : "cases";
+  const openCases = `${openCount} open ${openCount === 1 ? "case" : "cases"}`;
   return (
-    <p className={styles.moneyLine}>
-      {inDispute !== null ? (
-        <>
-          <strong>{formatMoney(inDispute)}</strong> in dispute across {openCount} open {caseWord}.
-        </>
-      ) : (
-        <>
-          {openCount} open {caseWord}.
-        </>
-      )}
-      {recovered !== null && (
-        <>
-          {" "}
-          <strong>{formatMoney(recovered)}</strong> recovered so far.
-        </>
-      )}
+    <p className="text-xl font-medium tracking-tight text-balance">
+      {inDispute !== null ? `${formatMoney(inDispute)} in dispute across ${openCases}.` : `${openCases}.`}
+      {recovered !== null && ` ${formatMoney(recovered)} recovered so far.`}
     </p>
   );
 }

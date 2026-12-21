@@ -46,7 +46,7 @@ uv run chase init-db        # create the tables (Alembic)
 
 # three terminals:
 uv run chase serve          # API on :8000
-uv run chase worker         # runs the agent; start more than one if you like
+uv run chase worker         # runs the agent, 4 cases at once; start more than one if you like
 uv run chase new "Acme Health double charge" --details "Billed twice for my 11/3 visit, \$340 each. EOB says I owe \$340 total."
 ```
 
@@ -103,7 +103,7 @@ src/chase/
   cli.py            `chase` command (server, worker, and a client for the API)
   worker.py         claim → run inputs → release; also fires timers and relays the outbox
   runner.py         one input → one agent run → events / approvals
-  agent/            the Deep Agent: prompt, tools, bill-auditor subagent, skills/
+  agent/            the Deep Agent: prompt, tools, bill-auditor subagent, playbooks/
   leases.py         claims, heartbeats, fencing            ← milestones 1-3
   inbox.py          per-case input queue                   ← milestone 10
   outbox.py         queue + relay for emails               ← milestones 4, 7
@@ -115,7 +115,7 @@ src/chase/
   models.py, db.py  SQLAlchemy tables and sessions
   testing.py        scripted fake model + helpers
 alembic/            migrations
-web/                Next.js UI
+web/                Next.js UI, built from shadcn/ui components
 tests/              offline tests; tests/milestones/ is yours
 langgraph.json      for the LangSmith Deployment milestone
 ```

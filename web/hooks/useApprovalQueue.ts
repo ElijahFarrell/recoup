@@ -78,18 +78,15 @@ export function useApprovalQueue(pendingApprovals: PendingApproval[], approvalOu
     decideApproval.reset();
   };
 
-  const select = (approvalId: string) => {
-    setSelectedApprovalId(approvalId);
-    setIsRejecting(false);
-    decideApproval.reset();
-  };
+  const selectNext = () => moveBy(1);
+  const selectPrevious = () => moveBy(-1);
 
   useHotkeys(
     {
       [Hotkey.Approve]: () => decide(Decision.Approve),
       [Hotkey.Reject]: () => setIsRejecting(true),
-      [Hotkey.NextApproval]: () => moveBy(1),
-      [Hotkey.PreviousApproval]: () => moveBy(-1),
+      [Hotkey.NextApproval]: selectNext,
+      [Hotkey.PreviousApproval]: selectPrevious,
     },
     activeApproval !== null && !isRejecting,
   );
@@ -106,7 +103,6 @@ export function useApprovalQueue(pendingApprovals: PendingApproval[], approvalOu
   return {
     activeApproval,
     position: activeIndex + 1,
-    queuedApprovals: visibleApprovals.filter((approval) => approval !== activeApproval),
     count: visibleApprovals.length,
     pendingDecision: decideApproval.isPending ? decideApproval.variables?.decision : undefined,
     hasDecideError: failedOnActiveDraft,
@@ -116,6 +112,7 @@ export function useApprovalQueue(pendingApprovals: PendingApproval[], approvalOu
     reject: (note: string) => decide(Decision.Reject, note),
     startRejecting: () => setIsRejecting(true),
     stopRejecting: () => setIsRejecting(false),
-    select,
+    selectNext,
+    selectPrevious,
   };
 }

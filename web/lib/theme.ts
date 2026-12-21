@@ -1,25 +1,19 @@
-// Light and dark mode. With no saved choice the page follows the system setting (CSS handles
-// that); a saved choice is put on <html data-theme> before first paint by THEME_INIT_SCRIPT.
+// Light and dark mode, as the `dark` class on <html> that shadcn/ui's colors key off.
+// THEME_INIT_SCRIPT sets it before first paint: the saved choice, or else the system setting.
 
 import { STORAGE_KEYS } from "./constants";
 
 const DARK = "dark";
 const LIGHT = "light";
 
-export const THEME_INIT_SCRIPT = `(function(){try{var theme=localStorage.getItem(${JSON.stringify(
+export const THEME_INIT_SCRIPT = `(function(){var saved=null;try{saved=localStorage.getItem(${JSON.stringify(
   STORAGE_KEYS.theme,
-)});if(theme)document.documentElement.setAttribute("data-theme",theme)}catch(error){}})()`;
-
-function isDarkNow(): boolean {
-  const savedTheme = document.documentElement.dataset.theme;
-  return savedTheme ? savedTheme === DARK : window.matchMedia("(prefers-color-scheme: dark)").matches;
-}
+)})}catch(error){}var isDark=saved?saved==="${DARK}":matchMedia("(prefers-color-scheme: dark)").matches;document.documentElement.classList.toggle("${DARK}",isDark)})()`;
 
 export function toggleTheme(): void {
-  const nextTheme = isDarkNow() ? LIGHT : DARK;
-  document.documentElement.dataset.theme = nextTheme;
+  const isDark = document.documentElement.classList.toggle(DARK);
   try {
-    localStorage.setItem(STORAGE_KEYS.theme, nextTheme);
+    localStorage.setItem(STORAGE_KEYS.theme, isDark ? DARK : LIGHT);
   } catch {
     // Private mode or storage disabled: the choice lasts for this page only.
   }

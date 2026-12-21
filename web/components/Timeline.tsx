@@ -1,217 +1,232 @@
 "use client";
 
-import { useState } from "react";
 import {
-  AgentWorkState,
-  CASE_STATUS_LABELS,
-  INPUT_SOURCE_LABELS,
-  TIMELINE_LABELS,
-  TimelineEntryKind,
-} from "@/lib/constants";
+  BellIcon,
+  CalendarClockIcon,
+  CircleAlertIcon,
+  CircleCheckIcon,
+  CircleXIcon,
+  FlagIcon,
+  FolderOpenIcon,
+  type LucideIcon,
+  MailIcon,
+  SendIcon,
+  SparklesIcon,
+} from "lucide-react";
+import { useState } from "react";
+import { Bubble, BubbleContent } from "@/components/ui/bubble";
+import { Button } from "@/components/ui/button";
+import { Message, MessageContent, MessageHeader } from "@/components/ui/message";
+import { MessageScrollerItem } from "@/components/ui/message-scroller";
+import { Separator } from "@/components/ui/separator";
+import {
+  Trace,
+  TraceCollapsible,
+  TraceCollapsibleContent,
+  TraceCollapsibleTrigger,
+  TraceIcon,
+  TraceLine,
+  TraceTitle,
+} from "@/components/ui/trace";
+import { AgentWorkState, CASE_STATUS_LABELS, Decision, INPUT_SOURCE_LABELS, TIMELINE_LABELS, TimelineEntryKind } from "@/lib/constants";
 import { formatClockTime, formatDate, formatDayHeading, formatDaysUntil, formatFullDateTime } from "@/lib/format";
 import {
   agentWorkHeadline,
   decisionSentence,
   draftRecipient,
-  draftSubject,
   groupEntriesByDay,
   type AgentWorkEntry,
   type TimelineEntry,
 } from "@/lib/timeline";
-import { EmailSheet } from "./EmailSheet";
-import styles from "./Timeline.module.css";
+import { EmailDraft } from "./EmailDraft";
 
 // Older entries fold away so a weeks-long case still opens on what's recent.
 const RECENT_ENTRY_COUNT = 40;
 
+// The case so far: what people said as messages, what the agent did as trace lines between them.
+// Renders MessageScrollerItems, so it must sit inside a MessageScrollerContent.
 export function Timeline({ entries, now }: { entries: TimelineEntry[]; now: number }) {
   const [showEverything, setShowEverything] = useState(false);
   const hiddenCount = showEverything ? 0 : Math.max(0, entries.length - RECENT_ENTRY_COUNT);
   const days = groupEntriesByDay(entries.slice(hiddenCount));
 
   return (
-    <section aria-labelledby="activity-heading" className={styles.timeline}>
-      <h2 id="activity-heading" className={styles.heading}>
-        Activity
-      </h2>
+    <>
       {hiddenCount > 0 && (
-        <button type="button" className={`button button-bare ${styles.showEarlier}`} onClick={() => setShowEverything(true)}>
+        <Button variant="ghost" size="sm" className="self-center" onClick={() => setShowEverything(true)}>
           Show {hiddenCount} earlier {hiddenCount === 1 ? "update" : "updates"}
-        </button>
+        </Button>
       )}
       {days.map((day) => (
-        <div key={day.dayKey} className={styles.day}>
-          <h3 className={styles.dayHeading}>{formatDayHeading(day.entries[0].at, now)}</h3>
-          <ol className={styles.entries}>
-            {day.entries.map((entry) => (
-              <li key={entry.id} className={styles.entry}>
-                <time dateTime={entry.at} title={formatFullDateTime(entry.at)} className={styles.time}>
-                  {formatClockTime(entry.at)}
-                </time>
-                <div className={styles.body}>
-                  <EntryBody entry={entry} now={now} />
-                </div>
-              </li>
-            ))}
-          </ol>
-        </div>
+        <section key={day.dayKey} className="flex flex-col gap-4" aria-label={formatDayHeading(day.entries[0].at, now)}>
+          <div className="flex items-center gap-3 text-xs text-muted-foreground" aria-hidden>
+            <Separator className="flex-1" />
+            {formatDayHeading(day.entries[0].at, now)}
+            <Separator className="flex-1" />
+          </div>
+          {day.entries.map((entry) => (
+            <MessageScrollerItem key={entry.id} messageId={entry.id} title={formatFullDateTime(entry.at)}>
+              <EntryBody entry={entry} now={now} />
+            </MessageScrollerItem>
+          ))}
+        </section>
       ))}
-    </section>
+    </>
   );
 }
 
 function EntryBody({ entry, now }: { entry: TimelineEntry; now: number }) {
   switch (entry.kind) {
     case TimelineEntryKind.CaseOpened:
-      return <p className={styles.event}>{TIMELINE_LABELS[entry.kind]}</p>;
+      return <EventLine icon={FolderOpenIcon} title={TIMELINE_LABELS[entry.kind]} />;
 
     case TimelineEntryKind.UserMessage:
       return (
-        <>
-          <p className={styles.speaker}>
-            {TIMELINE_LABELS[entry.kind]} <span className={styles.aside}>{INPUT_SOURCE_LABELS[entry.source]}</span>
-          </p>
-          <p className={styles.words}>{entry.text}</p>
-        </>
+        <Message align="end">
+          <MessageContent>
+            <MessageHeader>
+              {INPUT_SOURCE_LABELS[entry.source]} · {formatClockTime(entry.at)}
+            </MessageHeader>
+            <Bubble variant="secondary">
+              <BubbleContent className="whitespace-pre-wrap">{entry.text}</BubbleContent>
+            </Bubble>
+          </MessageContent>
+        </Message>
       );
 
     case TimelineEntryKind.AgentMessage:
       return (
-        <>
-          <p className={styles.speaker}>{TIMELINE_LABELS[entry.kind]}</p>
-          <p className={styles.words}>{entry.text}</p>
-        </>
+        <Message>
+          <MessageContent>
+            <Bubble variant="ghost">
+              <BubbleContent className="whitespace-pre-wrap">{entry.text}</BubbleContent>
+            </Bubble>
+          </MessageContent>
+        </Message>
       );
 
     case TimelineEntryKind.EmailReceived:
       return (
-        <>
-          <p className={styles.speaker}>
-            {TIMELINE_LABELS[entry.kind]} <span className={styles.aside}>{entry.fromAddress}</span>
-          </p>
-          <div className={styles.inbound}>
-            {entry.subject && <p className={styles.inboundSubject}>{entry.subject}</p>}
-            <p className={styles.words}>{entry.body}</p>
-          </div>
-        </>
+        <Message>
+          <MessageContent>
+            <MessageHeader>
+              <MailIcon className="mr-1.5 size-3.5" />
+              {TIMELINE_LABELS[entry.kind]} {entry.fromAddress} · {formatClockTime(entry.at)}
+            </MessageHeader>
+            <Bubble variant="outline">
+              <BubbleContent className="whitespace-pre-wrap">
+                {entry.subject && <span className="mb-1 block font-medium">{entry.subject}</span>}
+                {entry.body}
+              </BubbleContent>
+            </Bubble>
+          </MessageContent>
+        </Message>
       );
 
     case TimelineEntryKind.FollowUpDue:
-      return (
-        <p className={styles.event}>
-          {TIMELINE_LABELS[entry.kind]}
-          {entry.reason && <span className={styles.aside}>{entry.reason}</span>}
-        </p>
-      );
+      return <EventLine icon={BellIcon} title={TIMELINE_LABELS[entry.kind]} detail={entry.reason} />;
 
     case TimelineEntryKind.AgentWork:
       return <AgentWork entry={entry} />;
 
     case TimelineEntryKind.DraftReady:
-      return entry.isPending ? (
-        <p className={styles.event}>
-          {TIMELINE_LABELS[entry.kind]} {draftRecipient(entry)}{" "}
-          <a href="#waiting-on-you" className={styles.yourMove}>
-            Waiting for your approval
-          </a>
-        </p>
-      ) : (
-        <details className={styles.disclosure}>
-          <summary className={styles.event}>
-            {TIMELINE_LABELS[entry.kind]} {draftRecipient(entry)}
-            <span className={styles.chevron} aria-hidden />
-            <span className={styles.aside}>{draftSubject(entry)}</span>
-          </summary>
-          <div className={styles.draftSheets}>
-            {entry.actionRequests.map((action, index) => (
-              <EmailSheet key={index} action={action} compact />
-            ))}
-          </div>
-        </details>
+      return (
+        <EventLine
+          icon={MailIcon}
+          title={`${TIMELINE_LABELS[entry.kind]} ${draftRecipient(entry)}`}
+          // While it's pending, the approval card below the timeline shows the draft.
+          detail={!entry.isPending && entry.actionRequests.map((action, index) => <EmailDraft key={index} action={action} />)}
+        />
       );
 
     case TimelineEntryKind.Decision:
       return (
-        <>
-          <p className={`${styles.event} ${styles.decision}`}>{decisionSentence(entry.decision, entry.via)}</p>
-          {entry.note && <p className={styles.note}>{entry.note}</p>}
-        </>
+        <EventLine
+          icon={entry.decision === Decision.Approve ? CircleCheckIcon : CircleXIcon}
+          title={decisionSentence(entry.decision, entry.via)}
+          detail={entry.note}
+        />
       );
 
     case TimelineEntryKind.EmailSent:
-      return (
-        <p className={`${styles.event} ${styles.sent}`}>
-          {TIMELINE_LABELS[entry.kind]} “{entry.subject}” to {entry.to}
-        </p>
-      );
+      return <EventLine icon={SendIcon} title={`${TIMELINE_LABELS[entry.kind]} “${entry.subject}” to ${entry.to}`} />;
 
     case TimelineEntryKind.EmailFailed:
       return (
-        <p className={`${styles.event} ${styles.problem}`}>
-          {TIMELINE_LABELS[entry.kind]} “{entry.subject}” to {entry.to}
-          {entry.error && <span className={styles.aside}>{entry.error}</span>}
-        </p>
+        <EventLine isError icon={CircleAlertIcon} title={`${TIMELINE_LABELS[entry.kind]} “${entry.subject}” to ${entry.to}`} detail={entry.error} />
       );
 
     case TimelineEntryKind.FollowUpScheduled:
       return (
-        <p className={styles.event}>
-          {TIMELINE_LABELS[entry.kind]}{" "}
-          <time dateTime={entry.dueAt}>{formatDate(entry.dueAt, now)}</time>, {formatDaysUntil(entry.dueAt, now)}
-          {entry.reason && <span className={styles.aside}>{entry.reason}</span>}
-        </p>
+        <EventLine
+          icon={CalendarClockIcon}
+          title={`${TIMELINE_LABELS[entry.kind]} ${formatDate(entry.dueAt, now)}, ${formatDaysUntil(entry.dueAt, now)}`}
+          detail={entry.reason}
+        />
       );
 
     case TimelineEntryKind.StatusChanged:
-      return (
-        <>
-          <p className={styles.event}>
-            {TIMELINE_LABELS[entry.kind]} {CASE_STATUS_LABELS[entry.status]}
-          </p>
-          {entry.summary && <p className={styles.summary}>{entry.summary}</p>}
-        </>
-      );
+      return <EventLine icon={FlagIcon} title={`${TIMELINE_LABELS[entry.kind]} ${CASE_STATUS_LABELS[entry.status]}`} detail={entry.summary} />;
 
     case TimelineEntryKind.Problem:
-      return (
-        <p className={`${styles.event} ${styles.problem}`}>
-          {entry.text}
-          {entry.detail && <span className={styles.aside}>{entry.detail}</span>}
-        </p>
-      );
+      return <EventLine isError icon={CircleAlertIcon} title={entry.text} detail={entry.detail} />;
   }
 }
 
-function AgentWork({ entry }: { entry: AgentWorkEntry }) {
-  const isWorking = entry.state === AgentWorkState.InProgress;
-  const summary = agentWorkHeadline(entry);
+type EventLineProps = {
+  icon: LucideIcon;
+  title: string;
+  // When there is more to read, the line opens to show it.
+  detail?: React.ReactNode;
+  status?: React.ComponentProps<typeof TraceLine>["status"];
+  isError?: boolean;
+};
 
-  if (entry.steps.length === 0 && !entry.error) {
-    return (
-      <p className={`${styles.work} ${isWorking ? styles.working : ""}`} aria-live="polite">
-        {summary}
-      </p>
-    );
-  }
-
+// One thing that happened, on one quiet line.
+function EventLine({ icon: Icon, title, detail, status, isError = false }: EventLineProps) {
+  const line = (
+    <TraceLine status={isError ? "error" : status}>
+      <TraceIcon>
+        <Icon />
+      </TraceIcon>
+      <TraceTitle>{title}</TraceTitle>
+    </TraceLine>
+  );
   return (
-    <details className={styles.disclosure}>
-      <summary
-        className={`${styles.work} ${isWorking ? styles.working : ""} ${entry.state === AgentWorkState.Failed ? styles.problem : ""}`}
-        aria-live={isWorking ? "polite" : undefined}
-      >
-        {summary}
-        <span className={styles.chevron} aria-hidden />
-      </summary>
-      <ol className={styles.steps}>
-        {entry.steps.map((step, index) => (
-          <li key={`${step.id}-${index}`}>
-            {step.sentence}
-            {step.detail && <span className={styles.stepDetail}>{step.detail}</span>}
-          </li>
-        ))}
-        {entry.error && <li className={styles.problem}>{entry.error}</li>}
-      </ol>
-    </details>
+    <Trace>
+      {detail ? (
+        <TraceCollapsible>
+          <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
+          <TraceCollapsibleContent className="text-sm">{detail}</TraceCollapsibleContent>
+        </TraceCollapsible>
+      ) : (
+        line
+      )}
+    </Trace>
+  );
+}
+
+function AgentWork({ entry }: { entry: AgentWorkEntry }) {
+  const hasDetail = entry.steps.length > 0 || entry.error !== undefined;
+  return (
+    <EventLine
+      icon={SparklesIcon}
+      title={agentWorkHeadline(entry)}
+      status={entry.state === AgentWorkState.InProgress ? "running" : undefined}
+      isError={entry.state === AgentWorkState.Failed}
+      detail={
+        hasDetail && (
+          <ol className="flex flex-col gap-1.5">
+            {entry.steps.map((step, index) => (
+              <li key={`${step.id}-${index}`}>
+                {step.sentence}
+                {step.detail && <span className="block whitespace-pre-wrap text-muted-foreground/70">{step.detail}</span>}
+              </li>
+            ))}
+            {entry.error && <li className="text-destructive">{entry.error}</li>}
+          </ol>
+        )
+      }
+    />
   );
 }

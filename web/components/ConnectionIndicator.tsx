@@ -1,20 +1,18 @@
 import { CONNECTION_STATUS_LABELS, ConnectionStatus } from "@/lib/constants";
-import styles from "./ConnectionIndicator.module.css";
+import { cn } from "@/lib/utils";
 
 const DOT_STYLES: Record<ConnectionStatus, string> = {
-  [ConnectionStatus.Connecting]: styles.waiting,
-  [ConnectionStatus.Live]: styles.live,
-  [ConnectionStatus.Reconnecting]: styles.waiting,
-  [ConnectionStatus.Offline]: styles.offline,
+  [ConnectionStatus.Connecting]: "bg-amber-500",
+  [ConnectionStatus.Live]: "bg-emerald-500",
+  [ConnectionStatus.Reconnecting]: "bg-amber-500",
+  [ConnectionStatus.Offline]: "bg-destructive",
 };
 
-// Quiet when all is well; says what's wrong when it isn't.
 export function ConnectionIndicator({ status }: { status: ConnectionStatus }) {
-  const isLive = status === ConnectionStatus.Live;
   return (
-    <span className={`${styles.indicator} ${isLive ? styles.quiet : ""}`} role="status" aria-live="polite">
-      <span className={`${styles.dot} ${DOT_STYLES[status]}`} aria-hidden />
-      <span className={styles.label}>{CONNECTION_STATUS_LABELS[status]}</span>
+    <span className="flex items-center gap-1.5 text-xs text-muted-foreground" role="status" aria-live="polite">
+      <span className={cn("size-1.5 rounded-full", DOT_STYLES[status])} aria-hidden />
+      {CONNECTION_STATUS_LABELS[status]}
     </span>
   );
 }

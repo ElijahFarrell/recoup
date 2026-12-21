@@ -1,12 +1,10 @@
 "use client";
 
+import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { useApprovalQueue } from "@/hooks/useApprovalQueue";
 import type { ApprovalOutcome, PendingApproval } from "@/lib/caseDigest";
-import { Hotkey } from "@/lib/constants";
-import { draftRecipient, draftSubject } from "@/lib/timeline";
-import { ApprovalLetter } from "./ApprovalLetter";
-import { Kbd } from "./Kbd";
-import styles from "./ApprovalQueue.module.css";
+import { ApprovalCard } from "./ApprovalCard";
 
 type CaseContext = { title: string; amountAtStake: number | null };
 
@@ -27,26 +25,30 @@ export function ApprovalQueue({ pendingApprovals, approvalOutcomes, now, caseCon
   if (!activeApproval && !queue.noticeText && !emptyMessage) return null;
 
   return (
-    <section className={styles.queue} aria-labelledby="waiting-on-you-heading" id="waiting-on-you">
-      <div className={styles.heading}>
-        <h2 id="waiting-on-you-heading">Waiting on you</h2>
-        {queue.count > 1 && (
-          <span className={styles.position}>
-            <span className="tabular">
+    <section className="flex flex-col gap-3" aria-label="Waiting on you">
+      {(activeApproval || emptyMessage) && (
+        <div className="flex h-7 items-center justify-between">
+          <h2 className="text-sm font-medium text-muted-foreground">Waiting on you</h2>
+          {queue.count > 1 && (
+            <div className="flex items-center gap-1 text-sm text-muted-foreground tabular-nums">
               {queue.position} of {queue.count}
-            </span>
-            <Kbd>{Hotkey.NextApproval}</Kbd>
-            <Kbd>{Hotkey.PreviousApproval}</Kbd>
-          </span>
-        )}
-      </div>
+              <Button variant="ghost" size="icon-sm" onClick={queue.selectPrevious} aria-label="Previous draft" title="Previous draft (K)">
+                <ChevronLeftIcon />
+              </Button>
+              <Button variant="ghost" size="icon-sm" onClick={queue.selectNext} aria-label="Next draft" title="Next draft (J)">
+                <ChevronRightIcon />
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
 
-      <p className={styles.notice} role="status">
+      <p className="text-sm text-muted-foreground empty:hidden" role="status">
         {queue.noticeText}
       </p>
 
       {activeApproval ? (
-        <ApprovalLetter
+        <ApprovalCard
           key={activeApproval.approvalId}
           approval={activeApproval}
           caseContext={caseContexts?.[activeApproval.caseId]}
@@ -60,20 +62,7 @@ export function ApprovalQueue({ pendingApprovals, approvalOutcomes, now, caseCon
           onStopRejecting={queue.stopRejecting}
         />
       ) : (
-        emptyMessage && <p className={styles.empty}>{emptyMessage}</p>
-      )}
-
-      {queue.queuedApprovals.length > 0 && (
-        <ul className={styles.upNext} aria-label="Also waiting on you">
-          {queue.queuedApprovals.map((approval) => (
-            <li key={approval.approvalId}>
-              <button type="button" className={styles.upNextItem} onClick={() => queue.select(approval.approvalId)}>
-                <span className={styles.upNextCase}>{caseContexts?.[approval.caseId]?.title ?? draftRecipient(approval)}</span>
-                <span className={styles.upNextSubject}>{draftSubject(approval)}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        emptyMessage && <p className="text-sm text-muted-foreground">{emptyMessage}</p>
       )}
     </section>
   );
