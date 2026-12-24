@@ -2,7 +2,11 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "services": {
     "web": { "root": "web/", "framework": "nextjs" },
-    "api": { "root": ".", "entrypoint": "vercel_entrypoint:app" }
+    "api": {
+      "root": ".",
+      "entrypoint": "vercel_entrypoint:app",
+      "buildCommand": "[ \"$VERCEL_ENV\" != production ] || PYTHONPATH=src uv run --no-sync recoup init-db"
+    }
   },
   "rewrites": [
     { "source": "/api/(.*)", "destination": { "service": "api" } },

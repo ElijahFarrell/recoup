@@ -99,9 +99,9 @@ After those come a `kill -9` chaos script, WorkOS, matching replies to cases and
 
 It runs on Vercel, behind Vercel's own login (see D29 in [docs/decisions.md](docs/decisions.md)).
 
+Pushing to `main` deploys it once CI passes. The build applies new migrations (D39).
+
 ```bash
-npx vercel@latest deploy --prod
-npx vercel@latest env run -e production -- uv run recoup init-db    # after adding a migration
 npx vercel@latest logs --environment production --since 10m
 ```
 

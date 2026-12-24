@@ -21,6 +21,13 @@ from recoup.db import Base  # noqa: E402
 config.set_main_option("sqlalchemy.url", get_settings().database_url)
 target_metadata = Base.metadata
 
+
+def is_ours(name: str | None, type_: str, parent_names: dict) -> bool:
+    """LangGraph keeps its checkpoints in the same database and manages those tables itself.
+    Without this, autogenerate would write a migration that deletes them."""
+    return type_ != "table" or name in target_metadata.tables
+
+
 # other values from the config, defined by the needs of env.py,
 # can be acquired:
 # my_important_option = config.get_main_option("my_important_option")
@@ -45,6 +52,7 @@ def run_migrations_offline() -> None:
         target_metadata=target_metadata,
         literal_binds=True,
         render_as_batch=True,
+        include_name=is_ours,
         dialect_opts={"paramstyle": "named"},
     )
 
@@ -67,7 +75,7 @@ def run_migrations_online() -> None:
 
     with connectable.connect() as connection:
         context.configure(
-            connection=connection, target_metadata=target_metadata, render_as_batch=True
+            connection=connection, target_metadata=target_metadata, render_as_batch=True, include_name=is_ours
         )
 
         with context.begin_transaction():

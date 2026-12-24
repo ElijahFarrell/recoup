@@ -474,6 +474,19 @@ Code enforces this, not the prompt. `click` refuses a button whose words sound f
 
 **Only apps the agent can use are listed.** Composio has many more, but each one needs its own read actions and tools (D25) before connecting it does anything.
 
+## D39 · GitHub tests it, Vercel deploys it ✅
+*2026-12-24*
+
+**Decision:** Vercel is connected to the GitHub repo and deploys every push to `main`. GitHub Actions (`.github/workflows/ci.yml`) runs the tests on SQLite and Postgres, builds the web app, and scans for leaked secrets and vulnerable packages. Vercel's Deployment Checks hold a release until those pass.
+
+**Migrations run in the production build** (`buildCommand` in `vercel.json`), before the new code is live. The tests may still be running then, and the old code keeps serving for a while. So a migration may only add things. Removing or renaming a column takes two releases: stop using it, then drop it.
+
+**Previews get no secrets**, so a branch can't touch real data. Their pages load, but their API doesn't start. Giving previews a Neon branch of their own would fix that.
+
+**Found while building this:** Alembic didn't know LangGraph's checkpoint tables, so an auto-generated migration on Postgres would have deleted them, and every paused run with them. `alembic/env.py` now ignores tables that aren't ours.
+
+**Not chosen:** deploying from GitHub Actions (needs a Vercel token stored in GitHub, for little gain), and Blacksmith (faster machines for the same jobs, which take seconds).
+
 ## Open questions ❓
 - **LangSmith Deployment:** still the comparison milestone (M19).
 - **A second user:** what changes when `DEV_USER_ID` becomes a WorkOS user (M15).
