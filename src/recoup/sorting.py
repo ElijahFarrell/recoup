@@ -45,8 +45,8 @@ def sort_new_case(database: Database, claim: Claim, item: InboxItem, orchestrato
 
 def _open_sibling(session: Session, case: Case, problem: Problem, item: InboxItem) -> Case:
     return open_case(
-        session, owner_id=case.owner_id, title=problem.title, case_type=problem.case_type, mode=AgentMode(case.mode),
-        first_message=item.payload | {"handle_only": problem.title}, source=InputSource(item.source),
+        session, workspace_id=case.workspace_id, owner_id=case.owner_id, title=problem.title, case_type=problem.case_type,
+        mode=AgentMode(case.mode), first_message=item.payload | {"handle_only": problem.title}, source=InputSource(item.source), author_id=item.author_id,
     )
 
 

@@ -30,7 +30,7 @@ def suggest_step(session: Session, *, case_id: str, step_id: str, step: dict[str
     append_event(session, case_id, EventKind.STEP_SUGGESTED, {"step_id": step_id, **step}, dedupe_key=_suggested_key(step_id))
 
 
-def finish_step(session: Session, *, case_id: str, step_id: str, outcome: StepOutcome, note: str | None, source: InputSource) -> None:
+def finish_step(session: Session, *, case_id: str, step_id: str, outcome: StepOutcome, note: str | None, source: InputSource, author_id: str) -> None:
     """Record how a step went and wake the agent. The first answer wins."""
     suggested = _find(session, case_id, _suggested_key(step_id))
     if suggested is None:
@@ -39,7 +39,7 @@ def finish_step(session: Session, *, case_id: str, step_id: str, outcome: StepOu
         raise StepAlreadyFinished(step_id)
     answer = {"step_id": step_id, "outcome": outcome, "note": note}
     append_event(session, case_id, EventKind.STEP_FINISHED, answer, dedupe_key=_finished_key(step_id))
-    enqueue_input(session, case_id, InputKind.STEP_FINISHED, {"title": suggested.payload["title"], **answer}, source=source)
+    enqueue_input(session, case_id, InputKind.STEP_FINISHED, {"title": suggested.payload["title"], **answer}, source=source, author_id=author_id)
     hold_or_release_step_answers(session, case_id)
 
 

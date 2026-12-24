@@ -13,6 +13,7 @@ from .db import Database, insert_once
 from .email.mailbox import Mailbox
 from .models import Finding
 from .orchestrator import Orchestrator
+from .people import personal_workspace_id
 
 # The same 30 days every time. Rereading them costs a fraction of a cent, and it means a missed
 # day needs no catching up. Merchants already on a card aren't asked about again.
@@ -58,14 +59,15 @@ def new_findings(session: Session, owner_id: str) -> list[Finding]:
     )
 
 
-def decide_finding(session: Session, finding: Finding, decision: FindingDecision, source: InputSource) -> Finding:
+def decide_finding(session: Session, finding: Finding, decision: FindingDecision, *, source: InputSource, author_id: str) -> Finding:
     if finding.status != FindingStatus.NEW:
         raise FindingAlreadyDecided(f"{finding.id} is already {finding.status}")
     if decision == FindingDecision.DISMISS:
         finding.status = FindingStatus.DISMISSED
         return finding
     case = open_case(
-        session, owner_id=finding.owner_id, title=finding.title, case_type=CaseType(finding.case_type), source=source,
+        session, workspace_id=personal_workspace_id(finding.owner_id), owner_id=finding.owner_id, title=finding.title,
+        case_type=CaseType(finding.case_type), source=source, author_id=author_id,
         first_message={
             "text": f"Please look into this one from my email: {finding.title}. {finding.reason} "
             f"The email is Gmail thread {finding.thread_id}, received {finding.received_at}."

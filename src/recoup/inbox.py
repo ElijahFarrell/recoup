@@ -8,7 +8,7 @@ run for it finished. A crash mid-run leaves the input pending, so it gets retrie
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import exists, select, update
+from sqlalchemy import exists, func, select, update
 from sqlalchemy.orm import Session
 
 from .cases import set_case_status
@@ -19,7 +19,13 @@ from .leases import Claim, assert_lease_held
 from .models import Approval, InboxItem
 
 MAX_INPUT_ATTEMPTS = 3
+# Every input is an agent run, and runs cost money. Far above what a person needs in a day.
+MAX_INPUTS_PER_DAY = 100
 FIRST_RETRY_DELAY = timedelta(seconds=30)  # then 60s, 120s, ...
+
+
+class DailyLimitReached(Exception):
+    pass
 
 
 def enqueue_input(
@@ -29,12 +35,21 @@ def enqueue_input(
     payload: dict[str, Any],
     *,
     source: InputSource,
+    author_id: str | None = None,
 ) -> InboxItem:
-    item = InboxItem(case_id=case_id, kind=kind, payload=payload, source=source)
+    """`author_id`: the person this came from. Timers and incoming email have none, and no limit."""
+    if author_id and _inputs_today(session, author_id) >= MAX_INPUTS_PER_DAY:
+        raise DailyLimitReached(author_id)
+    item = InboxItem(case_id=case_id, kind=kind, payload=payload, source=source, author_id=author_id)
     session.add(item)
     session.flush()
     append_event(session, case_id, EventKind.INPUT_RECEIVED, {"inbox_id": item.id, "kind": kind, "source": source, **payload})
     return item
+
+
+def _inputs_today(session: Session, author_id: str) -> int:
+    since = utc_now() - timedelta(days=1)
+    return session.scalar(select(func.count()).where(InboxItem.author_id == author_id, InboxItem.created_at > since))
 
 
 def next_pending_input(session: Session, case_id: str) -> InboxItem | None:

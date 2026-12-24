@@ -1,6 +1,7 @@
 // TanStack Query keys, in one place so the hooks that read and the SSE stream that writes agree.
 
 export const queryKeys = {
+  account: ["account"] as const,
   cases: ["cases"] as const,
   connectors: ["connectors"] as const,
   browser: ["browser"] as const,

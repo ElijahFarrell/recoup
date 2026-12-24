@@ -10,7 +10,6 @@ from typing import Annotated, Any
 from urllib.parse import quote
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import BaseModel, Field, model_validator
@@ -22,7 +21,6 @@ from .config import get_settings
 from .connectors import ConnectorError
 from .cases import open_case, set_case_mode
 from .constants import (
-    DEV_USER_ID,
     AgentMode,
     ApprovalStatus,
     CaseType,
@@ -49,11 +47,14 @@ from .files import (
     load_file,
     store_file,
 )
-from .inbox import enqueue_input
+from .inbox import DailyLimitReached, enqueue_input
 from .live_reply import live_reply_event, load_live_reply
+from .login import Login
+from .login_api import CurrentUserId, add_login
 from .messages import receive_message
 from .models import Approval, Case, Finding
 from .orchestrator import Orchestrator
+from .people import cases_seen_by, personal_workspace_id
 from .steps import StepAlreadyFinished, UnknownStep, finish_step, open_steps
 
 
@@ -138,69 +139,73 @@ def finding_to_dict(finding: Finding) -> dict[str, Any]:
 
 def create_app(
     database: Database | None = None, accounts: Accounts | None = None, orchestrator: Orchestrator | None = None,
-    browser: KernelBrowser | None = None,
+    browser: KernelBrowser | None = None, login: Login | None = None,
 ) -> FastAPI:
     """Without `accounts` (no Composio key) there is nothing to connect or scan, and without `browser`
-    (no Kernel key) nothing to look at. The API says so."""
+    (no Kernel key) nothing to look at. The API says so. Without `login`, everyone is the dev user."""
     settings = get_settings()
     app = FastAPI(title="ReCoup API")
     app.state.database = database or Database(settings.database_url)
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=settings.cors_origins,
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
+    add_login(app, app.state.database, login, settings.web_url)
 
     def get_database(request: Request) -> Database:
         return request.app.state.database
 
     DatabaseDependency = Annotated[Database, Depends(get_database)]
 
-    def load_case(session, case_id: str) -> Case:
-        case = session.get(Case, case_id)
-        if case is None or case.owner_id != DEV_USER_ID:
+    def load_case(session, user_id: str, case_id: str) -> Case:
+        case = session.scalars(cases_seen_by(user_id).where(Case.id == case_id)).first()
+        if case is None:
             raise HTTPException(404, f"no case {case_id}")
         return case
+
+    def visible_case_id(user_id: CurrentUserId, case_id: str, database: DatabaseDependency) -> str:
+        """For a route that streams: once it has started answering, it's too late for a 404."""
+        with database.transaction() as session:
+            return load_case(session, user_id, case_id).id
+
+    @app.exception_handler(DailyLimitReached)
+    def daily_limit_reached(_request: Request, _error: DailyLimitReached) -> JSONResponse:
+        return JSONResponse({"detail": "That's the limit for one day. Try again tomorrow."}, status_code=429)
 
     @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
     @app.post("/cases", status_code=201)
-    def create_case(body: CreateCaseRequest, database: DatabaseDependency) -> dict[str, Any]:
+    def create_case(user_id: CurrentUserId, body: CreateCaseRequest, database: DatabaseDependency) -> dict[str, Any]:
         with database.transaction() as session:
             has_message = body.details.strip() or body.file_ids
-            first_message = {"text": body.details, "files": attach_files(session, DEV_USER_ID, body.file_ids)} if has_message else None
+            first_message = {"text": body.details, "files": attach_files(session, user_id, body.file_ids)} if has_message else None
             case = open_case(
-                session, owner_id=DEV_USER_ID, title=body.title, case_type=body.agent_type, source=body.source,
-                first_message=first_message, mode=body.mode,
+                session, workspace_id=personal_workspace_id(user_id), owner_id=user_id, title=body.title,
+                case_type=body.agent_type, source=body.source, first_message=first_message, mode=body.mode, author_id=user_id,
             )
             return case_to_dict(case)
 
     @app.get("/cases")
-    def list_cases(database: DatabaseDependency) -> list[dict[str, Any]]:
+    def list_cases(user_id: CurrentUserId, database: DatabaseDependency) -> list[dict[str, Any]]:
         with database.transaction() as session:
             cases = session.scalars(
-                select(Case).where(Case.owner_id == DEV_USER_ID).order_by(Case.updated_at.desc())
+                cases_seen_by(user_id).order_by(Case.updated_at.desc())
             ).all()
             return [case_to_dict(case) for case in cases]
 
     @app.get("/cases/{case_id}")
-    def get_case(case_id: str, database: DatabaseDependency) -> dict[str, Any]:
+    def get_case(user_id: CurrentUserId, case_id: str, database: DatabaseDependency) -> dict[str, Any]:
         with database.transaction() as session:
-            return case_to_dict(load_case(session, case_id))
+            return case_to_dict(load_case(session, user_id, case_id))
 
     @app.post("/cases/{case_id}/inputs", status_code=202)
-    def add_input(case_id: str, body: CaseInputRequest, database: DatabaseDependency) -> dict[str, Any]:
+    def add_input(user_id: CurrentUserId, case_id: str, body: CaseInputRequest, database: DatabaseDependency) -> dict[str, Any]:
         with database.transaction() as session:
-            item = receive_message(session, load_case(session, case_id), body.text, file_ids=body.file_ids, source=body.source)
+            item = receive_message(session, load_case(session, user_id, case_id), body.text, file_ids=body.file_ids, source=body.source, author_id=user_id)
             return {"inbox_id": item.id if item else None}
 
     @app.put("/cases/{case_id}/mode")
-    def change_mode(case_id: str, body: ModeRequest, database: DatabaseDependency) -> dict[str, Any]:
+    def change_mode(user_id: CurrentUserId, case_id: str, body: ModeRequest, database: DatabaseDependency) -> dict[str, Any]:
         with database.transaction() as session:
-            case = load_case(session, case_id)
+            case = load_case(session, user_id, case_id)
             set_case_mode(session, case, body.mode, body.source)
             session.flush()
             return case_to_dict(case)
@@ -216,7 +221,7 @@ def create_app(
         return JSONResponse({"detail": f"no file {error}"}, status_code=404)
 
     @app.post("/files", status_code=201)
-    async def upload_file(request: Request, name: str, database: DatabaseDependency) -> dict[str, Any]:
+    async def upload_file(user_id: CurrentUserId, request: Request, name: str, database: DatabaseDependency) -> dict[str, Any]:
         """The body is the file itself. Send its id with a message to attach it."""
         content = bytearray()
         async for chunk in request.stream():
@@ -226,14 +231,14 @@ def create_app(
 
         def store() -> dict[str, Any]:
             with database.transaction() as session:
-                return file_to_dict(store_file(session, owner_id=DEV_USER_ID, name=name, content=bytes(content)))
+                return file_to_dict(store_file(session, owner_id=user_id, name=name, content=bytes(content)))
 
         return await asyncio.to_thread(store)
 
     @app.get("/files/{file_id}")
-    def get_file(file_id: str, database: DatabaseDependency) -> Response:
+    def get_file(user_id: CurrentUserId, file_id: str, database: DatabaseDependency) -> Response:
         with database.transaction() as session:
-            file = load_file(session, DEV_USER_ID, file_id)
+            file = load_file(session, user_id, file_id)
             return Response(
                 file.content, media_type=file.media_type,
                 headers={
@@ -244,36 +249,36 @@ def create_app(
             )
 
     @app.delete("/files/{file_id}", status_code=204)
-    def delete_file(file_id: str, database: DatabaseDependency) -> None:
+    def delete_file(user_id: CurrentUserId, file_id: str, database: DatabaseDependency) -> None:
         """Only removes a file that hasn't been sent."""
         with database.transaction() as session:
-            discard_file(session, DEV_USER_ID, file_id)
+            discard_file(session, user_id, file_id)
 
     @app.get("/cases/{case_id}/approvals")
-    def list_approvals(case_id: str, database: DatabaseDependency, status: ApprovalStatus | None = ApprovalStatus.PENDING) -> list[dict[str, Any]]:
+    def list_approvals(user_id: CurrentUserId, case_id: str, database: DatabaseDependency, status: ApprovalStatus | None = ApprovalStatus.PENDING) -> list[dict[str, Any]]:
         with database.transaction() as session:
-            load_case(session, case_id)
+            load_case(session, user_id, case_id)
             query = select(Approval).where(Approval.case_id == case_id).order_by(Approval.created_at)
             if status:
                 query = query.where(Approval.status == status)
             return [approval_to_dict(approval) for approval in session.scalars(query)]
 
     @app.post("/approvals/{approval_id}", status_code=202)
-    def decide_approval(approval_id: str, body: DecisionRequest, database: DatabaseDependency) -> dict[str, Any]:
+    def decide_approval(user_id: CurrentUserId, approval_id: str, body: DecisionRequest, database: DatabaseDependency) -> dict[str, Any]:
         try:
             with database.transaction() as session:
                 approval = session.get(Approval, approval_id)
                 if approval is None:
                     raise HTTPException(404, f"no approval {approval_id}")
-                load_case(session, approval.case_id)
-                approval = decide(session, approval_id, body.decision, via=body.source, message=body.message)
+                load_case(session, user_id, approval.case_id)
+                approval = decide(session, approval_id, body.decision, via=body.source, by=user_id, message=body.message)
                 return approval_to_dict(approval)
         except ApprovalAlreadyDecided as error:
             raise HTTPException(409, str(error)) from error
 
     @app.get("/cases/{case_id}/events", response_class=EventSourceResponse)
     async def stream_events(
-        case_id: str,
+        case_id: Annotated[str, Depends(visible_case_id)],
         request: Request,
         database: DatabaseDependency,
         last_event_id: Annotated[str | None, Header()] = None,
@@ -288,10 +293,11 @@ def create_app(
 
         `follow=false` returns the backlog and closes (handy for tests and scripts).
         """
-        with database.transaction() as session:
-            load_case(session, case_id)
         cursor = int(last_event_id) if last_event_id and last_event_id.isdigit() else after
         shown_reply = None
+        if follow:
+            # A proxy may hold back the response until its first byte, and a quiet case has none to send.
+            yield ServerSentEvent(comment="open")
         while True:
             # Read the live reply before the log. If the finished message lands in between, we
             # see it in the log and drop the older partial text instead of sending it after.
@@ -309,29 +315,30 @@ def create_app(
                 shown_reply = live_reply
             await asyncio.sleep(settings.event_poll_seconds)
 
-    @app.post("/webhooks/email", status_code=202)
-    def inbound_email(body: InboundEmailRequest, database: DatabaseDependency) -> dict[str, Any]:
-        """Milestone (Composio): verify the webhook signature, dedupe on message_id, and map
-        the Gmail thread to its case instead of trusting a case_id in the body."""
-        with database.transaction() as session:
-            load_case(session, body.case_id)
-            item = enqueue_input(
-                session,
-                body.case_id,
-                InputKind.EMAIL_RECEIVED,
-                body.model_dump(exclude={"case_id"}),
-                source=InputSource.EMAIL,
-            )
-            return {"inbox_id": item.id}
+    if login is None:
+        @app.post("/webhooks/email", status_code=202)
+        def inbound_email(user_id: CurrentUserId, body: InboundEmailRequest, database: DatabaseDependency) -> dict[str, Any]:
+            """Pretend an email arrived. It believes whatever it's told, so it only exists on your own
+            machine. Milestone M16 replaces it with Gmail's own signed notifications."""
+            with database.transaction() as session:
+                load_case(session, user_id, body.case_id)
+                item = enqueue_input(
+                    session,
+                    body.case_id,
+                    InputKind.EMAIL_RECEIVED,
+                    body.model_dump(exclude={"case_id"}),
+                    source=InputSource.EMAIL,
+                )
+                return {"inbox_id": item.id}
 
     # ---------- guided steps ----------
 
     @app.post("/cases/{case_id}/steps/{step_id}", status_code=202)
-    def answer_step(case_id: str, step_id: str, body: FinishStepRequest, database: DatabaseDependency) -> dict[str, Any]:
+    def answer_step(user_id: CurrentUserId, case_id: str, step_id: str, body: FinishStepRequest, database: DatabaseDependency) -> dict[str, Any]:
         try:
             with database.transaction() as session:
-                load_case(session, case_id)
-                finish_step(session, case_id=case_id, step_id=step_id, outcome=body.outcome, note=body.note, source=body.source)
+                load_case(session, user_id, case_id)
+                finish_step(session, case_id=case_id, step_id=step_id, outcome=body.outcome, note=body.note, source=body.source, author_id=user_id)
         except UnknownStep as error:
             raise HTTPException(404, f"no step {step_id}") from error
         except StepAlreadyFinished as error:
@@ -352,17 +359,17 @@ def create_app(
         return JSONResponse({"detail": str(error)}, status_code=404 if isinstance(error, NoPageOpen) else 502)
 
     @app.get("/browser")
-    def get_browser() -> dict[str, bool]:
-        return {"available": browser is not None, "has_logins": browser is not None and browser.has_logins(DEV_USER_ID)}
+    def get_browser(user_id: CurrentUserId) -> dict[str, bool]:
+        return {"available": browser is not None, "has_logins": browser is not None and browser.has_logins(user_id)}
 
     @app.post("/cases/{case_id}/browser/view")
     def view_browser(
-        case_id: str, database: DatabaseDependency, browser: BrowserDependency, step_id: str | None = None
+        user_id: CurrentUserId, case_id: str, database: DatabaseDependency, browser: BrowserDependency, step_id: str | None = None
     ) -> dict[str, str]:
         """An address where the user can watch and use the case's browser. With `step_id`, a browser that
         closed while the user was away opens again at the page that step is about."""
         with database.transaction() as session:
-            owner_id = load_case(session, case_id).owner_id
+            owner_id = load_case(session, user_id, case_id).owner_id
             step = next((step for step in open_steps(session, case_id) if step.payload["step_id"] == step_id), None)
             page_url = step.payload["url"] if step else None
         try:
@@ -374,8 +381,8 @@ def create_app(
         return {"live_view_url": browser.live_view_url(owner_id, case_id)}
 
     @app.delete("/browser/logins", status_code=204)
-    def forget_browser_logins(browser: BrowserDependency) -> None:
-        browser.forget_logins(DEV_USER_ID)
+    def forget_browser_logins(user_id: CurrentUserId, browser: BrowserDependency) -> None:
+        browser.forget_logins(user_id)
 
     # ---------- connected accounts ----------
 
@@ -391,8 +398,8 @@ def create_app(
         return JSONResponse({"detail": str(error)}, status_code=502)
 
     @app.get("/connectors")
-    def list_connectors() -> dict[str, Any]:
-        connected = accounts.connectors.connected(DEV_USER_ID) if accounts else frozenset()
+    def list_connectors(user_id: CurrentUserId) -> dict[str, Any]:
+        connected = accounts.connectors.connected(user_id) if accounts else frozenset()
         return {
             "available": accounts is not None,
             "connectors": [{"name": name, "connected": name in connected} for name in ConnectorName],
@@ -400,40 +407,40 @@ def create_app(
 
     @app.post("/connectors/{name}/connect")
     def connect_account(
-        name: ConnectorName, accounts: AccountsDependency, database: DatabaseDependency, case_id: str | None = None
+        user_id: CurrentUserId, name: ConnectorName, accounts: AccountsDependency, database: DatabaseDependency, case_id: str | None = None
     ) -> dict[str, str]:
         """Where to sign in. Afterwards the user lands back on the case that asked, or on the connectors page."""
         page = "connectors"
         if case_id:
             with database.transaction() as session:
-                page = f"cases/{load_case(session, case_id).id}"
-        return {"sign_in_url": accounts.connectors.sign_in_link(DEV_USER_ID, name, return_to=f"{settings.web_url}/{page}")}
+                page = f"cases/{load_case(session, user_id, case_id).id}"
+        return {"sign_in_url": accounts.connectors.sign_in_link(user_id, name, return_to=f"{settings.web_url}/{page}")}
 
     @app.delete("/connectors/{name}", status_code=204)
-    def disconnect_account(name: ConnectorName, accounts: AccountsDependency) -> None:
-        accounts.connectors.disconnect(DEV_USER_ID, name)
+    def disconnect_account(user_id: CurrentUserId, name: ConnectorName, accounts: AccountsDependency) -> None:
+        accounts.connectors.disconnect(user_id, name)
 
     # ---------- what the email scan found ----------
 
     @app.get("/findings")
-    def list_findings(database: DatabaseDependency) -> list[dict[str, Any]]:
+    def list_findings(user_id: CurrentUserId, database: DatabaseDependency) -> list[dict[str, Any]]:
         with database.transaction() as session:
-            return [finding_to_dict(finding) for finding in new_findings(session, DEV_USER_ID)]
+            return [finding_to_dict(finding) for finding in new_findings(session, user_id)]
 
     @app.post("/findings/scan")
-    def scan_now(database: DatabaseDependency, accounts: AccountsDependency) -> dict[str, int]:
+    def scan_now(user_id: CurrentUserId, database: DatabaseDependency, accounts: AccountsDependency) -> dict[str, int]:
         if orchestrator is None:
             raise HTTPException(503, "no model is configured for the scan")
-        return {"new_findings": scan_mailbox(database, accounts.mailbox, orchestrator, DEV_USER_ID)}
+        return {"new_findings": scan_mailbox(database, accounts.mailbox, orchestrator, user_id)}
 
     @app.post("/findings/{finding_id}")
-    def answer_finding(finding_id: str, body: DecideFindingRequest, database: DatabaseDependency) -> dict[str, Any]:
+    def answer_finding(user_id: CurrentUserId, finding_id: str, body: DecideFindingRequest, database: DatabaseDependency) -> dict[str, Any]:
         try:
             with database.transaction() as session:
                 finding = session.get(Finding, finding_id, with_for_update=True)
-                if finding is None or finding.owner_id != DEV_USER_ID:
+                if finding is None or finding.owner_id != user_id:
                     raise HTTPException(404, f"no finding {finding_id}")
-                return finding_to_dict(decide_finding(session, finding, body.decision, source=body.source))
+                return finding_to_dict(decide_finding(session, finding, body.decision, source=body.source, author_id=user_id))
         except FindingAlreadyDecided as error:
             raise HTTPException(409, str(error)) from error
 

@@ -23,6 +23,7 @@ import { useHotkeys } from "@/hooks/useHotkeys";
 import type { CaseDigest } from "@/lib/caseDigest";
 import { AGENT_STATUS_LABELS, Hotkey } from "@/lib/constants";
 import { routes } from "@/lib/routes";
+import { AccountMenu } from "./AccountMenu";
 import { StatusDot } from "./StatusDot";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -74,6 +75,7 @@ export function AppSidebar() {
       </SidebarContent>
       <SidebarFooter className="items-start">
         <ThemeToggle />
+        <AccountMenu />
       </SidebarFooter>
     </Sidebar>
   );

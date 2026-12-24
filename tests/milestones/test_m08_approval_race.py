@@ -14,9 +14,9 @@ def test_second_decision_loses(database):
         approval_id = record_interrupt(session, case_id, "interrupt-1", {"name": "send_email", "args": {}}).id
 
     with database.transaction() as session:
-        decide(session, approval_id, "approve", via="web")
+        decide(session, approval_id, "approve", via="web", by="dev-user")
     with pytest.raises(ApprovalAlreadyDecided), database.transaction() as session:
-        decide(session, approval_id, "reject", via="cli")
+        decide(session, approval_id, "reject", via="cli", by="dev-user")
 
     with database.transaction() as session:
         assert session.get_one(Approval, approval_id).status == "approved"

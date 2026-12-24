@@ -29,10 +29,43 @@ def new_id(prefix: str) -> str:
     return f"{prefix}_{secrets.token_hex(4)}"
 
 
+class User(Base):
+    """A person who has signed in."""
+
+    __tablename__ = "users"
+
+    # The id WorkOS gave them.
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    email: Mapped[str] = mapped_column(String(320))
+    name: Mapped[str] = mapped_column(String(200), default="")
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
+class Workspace(Base):
+    """What cases belong to. Everyone has their own (see people.py); companies come later."""
+
+    __tablename__ = "workspaces"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    name: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
+class WorkspaceMember(Base):
+    __tablename__ = "workspace_members"
+
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), primary_key=True, index=True)
+
+
 class Case(Base):
     __tablename__ = "cases"
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=lambda: new_id("case"))
+    # Who can see it.
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    # Whose connected accounts the agent uses: a user today, a workspace once companies have their
+    # own. Two tables, so no foreign key.
     owner_id: Mapped[str] = mapped_column(String(64))
     title: Mapped[str] = mapped_column(String(200))
     # A CaseType: which playbook the case uses. Never which worker runs it.
@@ -63,6 +96,8 @@ class InboxItem(Base):
     payload: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     # web · cli · email · scheduler · api
     source: Mapped[str] = mapped_column(String(32), default=InputSource.API)
+    # Who wrote it. Empty for timers and incoming email.
+    author_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), default=None)
     # pending · held · done · dead
     status: Mapped[str] = mapped_column(String(16), default=InboxStatus.PENDING)
     attempts: Mapped[int] = mapped_column(default=0)
@@ -72,7 +107,10 @@ class InboxItem(Base):
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
     processed_at: Mapped[datetime | None] = mapped_column(default=None)
 
-    __table_args__ = (Index("ix_case_inbox_pending", "case_id", "status", "id"),)
+    __table_args__ = (
+        Index("ix_case_inbox_pending", "case_id", "status", "id"),
+        Index("ix_case_inbox_author", "author_id", "created_at"),
+    )
 
 
 class Event(Base):
@@ -138,6 +176,7 @@ class Approval(Base):
     status: Mapped[str] = mapped_column(String(16), default=ApprovalStatus.PENDING)
     decision: Mapped[dict[str, Any] | None] = mapped_column(JSON, default=None)
     decided_via: Mapped[str | None] = mapped_column(String(32), default=None)
+    decided_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"), default=None)
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
     decided_at: Mapped[datetime | None] = mapped_column(default=None)
 
@@ -172,6 +211,7 @@ class Finding(Base):
     __tablename__ = "findings"
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=lambda: new_id("find"))
+    # Whose mailbox it came from. Like a case's owner_id.
     owner_id: Mapped[str] = mapped_column(String(64))
     # Lowercased. One card per merchant, so next month's renewal doesn't ask again.
     merchant_key: Mapped[str] = mapped_column(String(200))

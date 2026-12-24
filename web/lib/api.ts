@@ -1,4 +1,5 @@
-// Thin client for the ReCoup API. The browser talks to it directly (CORS), including the SSE stream.
+// Thin client for the ReCoup API. It's on the same site, so the login cookie goes with every request,
+// the SSE stream and file links included.
 
 import {
   type AgentMode,
@@ -36,6 +37,9 @@ export type ActionRequest = {
   args: Record<string, unknown>;
   description?: string;
 };
+
+// `can_sign_out` is false when the server has no login: everything belongs to one local user.
+export type Account = { name: string; email: string; can_sign_out: boolean };
 
 export type Connector = { name: ConnectorName; connected: boolean };
 
@@ -136,6 +140,7 @@ export type AgentTypingEvent = {
   payload: { message_id: string | null; text: string };
 };
 
+const SIGNED_OUT = 401;
 const NOT_FOUND = 404;
 
 export class ApiError extends Error {
@@ -148,6 +153,10 @@ export class ApiError extends Error {
 
   get isNotFound(): boolean {
     return this.status === NOT_FOUND;
+  }
+
+  get isSignedOut(): boolean {
+    return this.status === SIGNED_OUT;
   }
 
   // The API's own explanation, when it gave one.
@@ -176,6 +185,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 // reconnects on its own it sends Last-Event-ID, which the server prefers over `after`.
 export function caseEventStreamUrl(caseId: string, afterSeq: number): string {
   return `${API_URL}/cases/${caseId}/events?after=${afterSeq}`;
+}
+
+// A page to open, not a request: it leads to WorkOS and back to `returnTo`.
+export function signInUrl(returnTo: string): string {
+  return `${API_URL}/auth/login?${new URLSearchParams({ return_to: returnTo })}`;
 }
 
 export function fileUrl(fileId: string): string {
@@ -237,6 +251,8 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ outcome, note: note || null, source: InputSource.Web }),
     }),
+  getAccount: () => request<Account>("/me"),
+  signOut: () => request<{ url: string }>("/auth/logout", { method: "POST" }),
   getBrowser: () => request<AgentBrowser>("/browser"),
   // Where to watch and use the case's browser. With a step, a browser that closed opens again on its page.
   viewBrowser: ({ caseId, stepId }: { caseId: string; stepId?: string }) =>

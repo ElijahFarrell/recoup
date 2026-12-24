@@ -13,7 +13,7 @@ from recoup.agent import build_agent
 from recoup.config import get_settings
 from recoup.db import Base, Database
 from recoup.email import FakeEmailConnector
-from recoup.testing import scripted_model
+from recoup.testing import add_dev_user, scripted_model
 from recoup.worker import Worker
 
 
@@ -22,6 +22,7 @@ def database(tmp_path):
     test_database = Database(os.environ.get("TEST_DATABASE_URL") or f"sqlite:///{tmp_path / 'recoup.db'}")
     Base.metadata.drop_all(test_database.engine)
     test_database.create_tables()
+    add_dev_user(test_database)
     yield test_database
     test_database.engine.dispose()
 

@@ -10,18 +10,18 @@ from .models import Case
 
 
 def open_case(
-    session: Session, *, owner_id: str, title: str, case_type: CaseType, first_message: dict[str, Any] | None, source: InputSource,
-    mode: AgentMode = AgentMode.AUTO,
+    session: Session, *, workspace_id: str, owner_id: str, title: str, case_type: CaseType, first_message: dict[str, Any] | None, source: InputSource,
+    mode: AgentMode = AgentMode.AUTO, author_id: str | None = None,
 ) -> Case:
     """Open a case. A `first_message` ({"text": ..., "files": [...]}) puts its agent to work."""
     from .inbox import enqueue_input  # inbox imports this module for set_case_status
 
-    case = Case(owner_id=owner_id, title=title, agent_type=case_type, mode=mode)
+    case = Case(workspace_id=workspace_id, owner_id=owner_id, title=title, agent_type=case_type, mode=mode)
     session.add(case)
     session.flush()
     append_event(session, case.id, EventKind.CASE_CREATED, {"title": case.title, "agent_type": case.agent_type})
     if first_message:
-        enqueue_input(session, case.id, InputKind.MESSAGE, first_message, source=source)
+        enqueue_input(session, case.id, InputKind.MESSAGE, first_message, source=source, author_id=author_id)
     return case
 
 

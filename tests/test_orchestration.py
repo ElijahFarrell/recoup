@@ -2,7 +2,7 @@
 
 from sqlalchemy import select
 
-from recoup.constants import CaseType, EventKind, FindingDecision, FindingStatus, InputSource
+from recoup.constants import DEV_USER_ID, CaseType, EventKind, FindingDecision, FindingStatus, InputSource
 from recoup.email.mailbox import MailboxEmail
 from recoup.email_scan import decide_finding, new_findings, scan_mailbox
 from recoup.events import load_events_after
@@ -85,23 +85,23 @@ class OneReceipt:
 
 
 def scan(database) -> int:
-    return scan_mailbox(database, OneReceipt(), FakeOrchestrator(charges=[CHARGE]), "someone")
+    return scan_mailbox(database, OneReceipt(), FakeOrchestrator(charges=[CHARGE]), DEV_USER_ID)
 
 
 def test_the_scan_asks_once_and_opens_nothing(database):
     assert (scan(database), scan(database)) == (1, 0)
     with database.transaction() as session:
         assert session.scalars(select(Case)).all() == []
-        [finding] = new_findings(session, "someone")
-        decide_finding(session, finding, FindingDecision.DISMISS, InputSource.WEB)
+        [finding] = new_findings(session, DEV_USER_ID)
+        decide_finding(session, finding, FindingDecision.DISMISS, source=InputSource.WEB, author_id=DEV_USER_ID)
     assert scan(database) == 0
 
 
 def test_yes_opens_a_case_that_skips_sorting(database, make_worker):
     scan(database)
     with database.transaction() as session:
-        [finding] = new_findings(session, "someone")
-        case_id = decide_finding(session, finding, FindingDecision.OPEN, InputSource.WEB).case_id
+        [finding] = new_findings(session, DEV_USER_ID)
+        case_id = decide_finding(session, finding, FindingDecision.OPEN, source=InputSource.WEB, author_id=DEV_USER_ID).case_id
     worker = make_worker([reply("Looking.")])
     worker.run_until_idle()
 

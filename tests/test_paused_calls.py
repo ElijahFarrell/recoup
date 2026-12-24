@@ -85,7 +85,7 @@ def test_a_step_answered_while_the_run_is_still_going_waits_too(database, monkey
     record_interrupt = recoup.runner.record_interrupt
 
     def answer_first(session, *args):
-        recoup.steps.finish_step(session, case_id=case_id, step_id="step_1", outcome="done", note=None, source="web")
+        recoup.steps.finish_step(session, case_id=case_id, step_id="step_1", outcome="done", note=None, source="web", author_id="dev-user")
         return record_interrupt(session, *args)
 
     monkeypatch.setattr(recoup.runner, "record_interrupt", answer_first)

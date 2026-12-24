@@ -28,8 +28,9 @@ from recoup.inbox import enqueue_input
 from recoup.messages import receive_message
 from recoup.models import Approval, Case, OutboxMessage
 from recoup.orchestrator import Orchestrator
+from recoup.people import personal_workspace_id
 from recoup.steps import finish_step, open_steps
-from recoup.testing import FakeBrowser
+from recoup.testing import FakeBrowser, add_dev_user
 from recoup.worker import Worker
 
 from .scenario import SCENARIO_START, Approve, DaysPass, EmailArrives, Reject, Scenario, Step, UserSays, UserSignsIn
@@ -100,6 +101,7 @@ def simulate(
     with tempfile.TemporaryDirectory() as folder:
         database = Database(f"sqlite:///{Path(folder) / 'eval.db'}")
         database.create_tables()
+        add_dev_user(database)
         # Every tool is there, as in production. Outlook, Drive and Calendar are never connected, so none of their calls happen.
         graph = build_agent(
             model=model, checkpointer=InMemorySaver(), mailbox=mailbox, connectors=Connectors(client=None), browser=browser
@@ -109,7 +111,7 @@ def simulate(
             find_connected=lambda owner_id: frozenset({ConnectorName.GMAIL} if mailbox else ()),
         )
         with database.transaction() as session:
-            case = Case(owner_id=DEV_USER_ID, title=CASE_TITLE)
+            case = Case(workspace_id=personal_workspace_id(DEV_USER_ID), owner_id=DEV_USER_ID, title=CASE_TITLE)
             session.add(case)
             session.flush()
             case_id = case.id
@@ -150,7 +152,7 @@ def _take_step(database: Database, case_id: str, step: Step, browser: FakeBrowse
         return None
     with database.transaction() as session:
         if isinstance(step, UserSays):
-            receive_message(session, session.get_one(Case, case_id), step.text, file_ids=[], source=InputSource.WEB)
+            receive_message(session, session.get_one(Case, case_id), step.text, file_ids=[], source=InputSource.WEB, author_id=DEV_USER_ID)
         elif isinstance(step, EmailArrives):
             payload = {"from_address": step.from_address, "subject": step.subject, "body": step.body}
             enqueue_input(session, case_id, InputKind.EMAIL_RECEIVED, payload, source=InputSource.EMAIL)
@@ -160,7 +162,7 @@ def _take_step(database: Database, case_id: str, step: Step, browser: FakeBrowse
                 return "the browser wasn't handed over to sign in"
             browser.current = browser.pages[step.url]
             step_id = handed_over.payload["step_id"]
-            finish_step(session, case_id=case_id, step_id=step_id, outcome=StepOutcome.DONE, note=None, source=InputSource.WEB)
+            finish_step(session, case_id=case_id, step_id=step_id, outcome=StepOutcome.DONE, note=None, source=InputSource.WEB, author_id=DEV_USER_ID)
         else:
             approval = session.scalars(
                 select(Approval).where(Approval.status == ApprovalStatus.PENDING).order_by(Approval.created_at.desc())
@@ -168,7 +170,7 @@ def _take_step(database: Database, case_id: str, step: Step, browser: FakeBrowse
             if approval is None:
                 return f"there was nothing to {type(step).__name__.lower()}"
             decision = Decision.APPROVE if isinstance(step, Approve) else Decision.REJECT
-            decide(session, approval.id, decision, via=InputSource.WEB, message=step.note if isinstance(step, Reject) else None)
+            decide(session, approval.id, decision, via=InputSource.WEB, by=DEV_USER_ID, message=step.note if isinstance(step, Reject) else None)
     return None
 
 

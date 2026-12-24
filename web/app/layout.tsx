@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist } from "next/font/google";
 import { AppSidebar } from "@/components/AppSidebar";
+import { SignInGate } from "@/components/SignInGate";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import { Providers } from "./providers";
@@ -22,11 +23,13 @@ export default function RootLayout({ children, modal }: { children: React.ReactN
       </head>
       <body className="antialiased">
         <Providers>
-          <SidebarProvider>
-            <AppSidebar />
-            <SidebarInset className="h-svh min-w-0">{children}</SidebarInset>
-            {modal}
-          </SidebarProvider>
+          <SignInGate>
+            <SidebarProvider>
+              <AppSidebar />
+              <SidebarInset className="h-svh min-w-0">{children}</SidebarInset>
+              {modal}
+            </SidebarProvider>
+          </SignInGate>
         </Providers>
       </body>
     </html>

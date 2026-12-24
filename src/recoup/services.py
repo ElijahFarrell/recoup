@@ -4,6 +4,7 @@ import os
 
 from fastapi import FastAPI
 from kernel import Kernel
+from workos import WorkOSClient
 
 from .agent import build_agent
 from .agent.model import resolve_model
@@ -15,11 +16,13 @@ from .connectors import Connectors, make_composio_client
 from .db import Database
 from .email import EmailConnector, FakeEmailConnector, GmailConnector
 from .email.mailbox import Accounts, GmailMailbox
+from .login import WorkOSLogin
 from .orchestrator import Orchestrator
 from .worker import Worker
 
 COMPOSIO_KEY_ENV = "COMPOSIO_API_KEY"
 KERNEL_KEY_ENV = "KERNEL_API_KEY"
+WORKOS_KEY_ENV = "WORKOS_API_KEY"
 
 
 def make_accounts() -> Accounts | None:
@@ -33,6 +36,18 @@ def make_accounts() -> Accounts | None:
 def make_browser() -> KernelBrowser | None:
     """None without a Kernel key. Then the agent has no browser and gives the user steps instead."""
     return KernelBrowser(Kernel()) if os.environ.get(KERNEL_KEY_ENV) else None
+
+
+def make_login(settings: Settings) -> WorkOSLogin | None:
+    """None without a WorkOS key. Then there's no signing in, and everyone is the dev user."""
+    api_key = os.environ.get(WORKOS_KEY_ENV)
+    if not api_key:
+        return None
+    invited = os.environ["INVITED_EMAILS"].split(",")
+    return WorkOSLogin(
+        WorkOSClient(api_key=api_key, client_id=os.environ["WORKOS_CLIENT_ID"]), cookie_key=os.environ["SESSION_COOKIE_KEY"],
+        invited_emails=frozenset(email.strip().lower() for email in invited if email.strip()), web_url=settings.web_url,
+    )
 
 
 def make_orchestrator(settings: Settings) -> Orchestrator:
@@ -59,4 +74,4 @@ def make_worker(settings: Settings, database: Database, *, run_scheduler: bool =
 
 def make_api() -> FastAPI:
     settings = get_settings()
-    return create_app(Database(settings.database_url), make_accounts(), make_orchestrator(settings), make_browser())
+    return create_app(Database(settings.database_url), make_accounts(), make_orchestrator(settings), make_browser(), make_login(settings))

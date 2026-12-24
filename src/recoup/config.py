@@ -2,7 +2,7 @@
 
 import os
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 
@@ -41,9 +41,8 @@ class Settings:
     database_url: str = DEFAULT_DATABASE_URL
     checkpoint_url: str = DEFAULT_CHECKPOINT_URL
     api_url: str = "http://127.0.0.1:8000"
-    # Where the web app is, for sending people back after they connect an account.
+    # Where people reach ReCoup, for sending them back after they sign in or connect an account.
     web_url: str = "http://localhost:3000"
-    cors_origins: list[str] = field(default_factory=lambda: ["http://localhost:3000"])
 
     # Worker timing.
     lease_seconds: int = 30
@@ -66,10 +65,5 @@ def get_settings() -> Settings:
         or _resolve_sqlite_url(os.environ.get("CHECKPOINT_URL", defaults.checkpoint_url)),
         api_url=os.environ.get("RECOUP_API_URL", defaults.api_url),
         web_url=os.environ.get("WEB_URL", defaults.web_url),
-        cors_origins=[
-            origin.strip()
-            for origin in os.environ.get("CORS_ORIGINS", ",".join(defaults.cors_origins)).split(",")
-            if origin.strip()
-        ],
         event_poll_seconds=float(os.environ.get("EVENT_POLL_SECONDS", defaults.event_poll_seconds)),
     )

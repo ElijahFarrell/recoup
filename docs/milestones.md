@@ -104,7 +104,7 @@ No red tests for these; write your own first. Roughly in order:
 | M12 | **Chaos script** | Spawn 3 workers, open 20 cases, `kill -9` a random worker every few seconds. Assert: every case finishes, no email sent twice, every event `seq` is gap-free. This is your demo. |
 | M13 ✅ | **Input while parked** | Settled in D28: the draft is withdrawn.  An email arrives while the case waits on an approval. What happens today? Pick a policy (queue behind the approval, or cancel the approval and re-plan) and implement it. Compare with LangSmith's double-texting options (enqueue, reject, interrupt, rollback). |
 | M14 ✅ | **Token streaming** | Add `stream_mode="messages"` and stream tokens as ephemeral SSE events (not stored in the log). Why must they not be stored? |
-| M15 | **WorkOS AuthKit** | Login in the Next.js app; the API verifies the session; `owner_id` = WorkOS user id; replace `DEV_USER_ID`. |
+| M15 ✅ | **WorkOS AuthKit** | Login through the API, invite-only, one workspace each (D40). |
 | M16 | **Matching replies** | Sending through Gmail is done (D25). Still to do: the `GMAIL_NEW_GMAIL_MESSAGE` trigger → `/webhooks/email` with signature check, dedupe on message id, and a Gmail thread → case mapping. |
 | M17 ✅ | **Composio read tools** | Inbox search and thread reading for the agent, per `user_id`. Never give it a sending tool. |
 | M18 ✅ | **Evals** | Built in `evals/`; see below for what they found. |

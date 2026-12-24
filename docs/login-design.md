@@ -1,6 +1,6 @@
 # Login and workspaces: the design
 
-*2026-12-24. Agreed, not built yet. When it's built it gets an entry in `decisions.md`.*
+*2026-12-24. Signing in and personal workspaces are built (D40). Sharing is not.*
 
 ## Already decided
 
@@ -40,11 +40,11 @@ can run the repo without an account. On Vercel, a missing key stops the API from
 | `users` (new) | `id` (the WorkOS user id), `email`, `name`, `created_at` |
 | `workspaces` (new) | `id`, `name`, `created_at` |
 | `workspace_members` (new) | `workspace_id`, `user_id` |
-| `cases` | add `workspace_id`: who can see it. Rename `owner_id` to `accounts_owner_id`: whose accounts it uses, a user id or a workspace id |
+| `cases` | add `workspace_id`: who can see it. `owner_id` keeps its name (a rename needs two releases, see D39) and means whose accounts it uses: a user id or a workspace id |
 | `approvals` | add `decided_by`: who decided. Today only the interface is recorded |
 | `case_inbox` | add `author_id`: who wrote it. Empty for timers and incoming email |
 
-`findings.owner_id` is renamed the same way. A finding from your mailbox is yours alone; one from the
+`findings.owner_id` means the same. A finding from your mailbox is yours alone; one from the
 company mailbox is for the workspace. `files.owner_id` stays the person who uploaded the file.
 
 **One column for "person or workspace"** works because the ids say which they are (`user_…`, `ws_…`),
@@ -80,18 +80,18 @@ So:
 
 ## Before the Vercel login wall comes down
 
-- [ ] Every route needs a session, except login, callback and health. A test lists all routes and
+- [x] Every route needs a session, except login, callback and health. A test lists all routes and
       fails if a new one is left open.
-- [ ] A test signs in as person B and tries every route on person A's data. Each must return 404.
-- [ ] `/webhooks/email` is removed from the deployed API. It accepts any body today; it returns in
+- [x] A test signs in as person B and tries every route on person A's data. Each must return 404.
+- [x] `/webhooks/email` is removed from the deployed API. It accepts any body today; it returns in
       M16 with a signature check.
-- [ ] Invite list only. Every case spends model credits.
-- [ ] A daily limit on runs per person.
-- [ ] Requests that change data are refused when they come from another site.
-- [ ] Security headers, including a content security policy that allows only the Kernel panel as a frame.
-- [ ] No keys in git history (full scan) and no known vulnerable packages.
-- [ ] Several requests refreshing an expired session at once don't sign the person out.
-- [ ] The daily job scans each connected person's mailbox, not only the dev user's.
+- [x] Invite list only. Every case spends model credits.
+- [x] A daily limit on runs per person.
+- [x] Requests that change data are refused when they come from another site.
+- [x] Security headers, including a content security policy that allows only the Kernel panel as a frame.
+- [x] No keys in git history (full scan) and no known vulnerable packages.
+- [x] Several requests refreshing an expired session at once don't sign the person out.
+- [x] The daily job scans each connected person's mailbox, not only the dev user's.
 
 You decide when the wall comes down.
 

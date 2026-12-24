@@ -15,6 +15,7 @@ from .cases import open_case
 from .constants import DEV_USER_ID, CaseType, InputKind, InputSource
 from .db import Database
 from .inbox import enqueue_input
+from .people import add_person, personal_workspace_id
 
 CRASH = "__crash__"
 """Put this in a script to make that model call raise, as if the worker process died."""
@@ -68,11 +69,17 @@ def reply(text: str) -> AIMessage:
     return AIMessage(content=text)
 
 
+def add_dev_user(database: Database) -> None:
+    """A real database gets this one from its migrations."""
+    with database.transaction() as session:
+        add_person(session, user_id=DEV_USER_ID, email="", name="")
+
+
 def make_case(database: Database, *, title: str = "Acme Health double charge", first_message: str | None = None) -> str:
     """Create a case owned by the dev user; optionally queue a first message. Returns the case id."""
     with database.transaction() as session:
         return open_case(
-            session, owner_id=DEV_USER_ID, title=title, case_type=CaseType.UNSORTED, source=InputSource.TEST,
+            session, workspace_id=personal_workspace_id(DEV_USER_ID), owner_id=DEV_USER_ID, title=title, case_type=CaseType.UNSORTED, source=InputSource.TEST,
             first_message={"text": first_message} if first_message else None,
         ).id
 

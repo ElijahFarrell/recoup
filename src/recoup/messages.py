@@ -24,12 +24,12 @@ GO_AHEAD = {
 }
 
 
-def receive_message(session: Session, case: Case, text: str, *, file_ids: list[str], source: InputSource) -> InboxItem | None:
+def receive_message(session: Session, case: Case, text: str, *, file_ids: list[str], source: InputSource, author_id: str) -> InboxItem | None:
     """Queue a message for the agent. Returns None if it approved a draft instead."""
     waiting = session.scalars(select(Approval).where(Approval.case_id == case.id, Approval.status == ApprovalStatus.PENDING)).all()
     if len(waiting) == 1 and not file_ids and _is_go_ahead(text):
         try:
-            decide(session, waiting[0].id, Decision.APPROVE, via=source)
+            decide(session, waiting[0].id, Decision.APPROVE, via=source, by=author_id)
             return None
         except ApprovalAlreadyDecided:
             pass  # another window got there first; the agent can answer the message
@@ -37,11 +37,11 @@ def receive_message(session: Session, case: Case, text: str, *, file_ids: list[s
     steps = open_steps(session, case.id)
     payload = {
         "text": text,
-        "files": attach_files(session, case.owner_id, file_ids),
+        "files": attach_files(session, author_id, file_ids),
         "withdrew_draft": bool(waiting),
         "closed_steps": [step.payload["title"] for step in steps],
     }
-    item = enqueue_input(session, case.id, InputKind.MESSAGE, payload, source=source)
+    item = enqueue_input(session, case.id, InputKind.MESSAGE, payload, source=source, author_id=author_id)
     replace_pending(session, case.id)
     close_steps(session, case.id, steps)
     return item

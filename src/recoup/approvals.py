@@ -63,6 +63,7 @@ def decide(
     decision: Decision,
     *,
     via: str,
+    by: str,
     message: str | None = None,
 ) -> Approval:
     """Record a human decision and queue the resume for a worker. The first decision wins.
@@ -83,6 +84,7 @@ def decide(
             status=DECISION_TO_APPROVAL_STATUS[decision],
             decision=hitl_decision,
             decided_via=via,
+            decided_by=by,
             decided_at=utc_now(),
         )
     ).rowcount == 1
@@ -104,6 +106,7 @@ def decide(
             "decisions": [hitl_decision],
         },
         source=via,
+        author_id=by,
     )
     return approval
 

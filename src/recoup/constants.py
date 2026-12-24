@@ -8,7 +8,7 @@ the wire format and the member names as free to change.
 
 from enum import StrEnum
 
-# Milestone (WorkOS AuthKit): replace with the signed-in user from the session.
+# Everyone is this user when no login is set up.
 DEV_USER_ID = "dev-user"
 
 
@@ -178,6 +178,13 @@ class FindingStatus(StrEnum):
     NEW = "new"  # waiting for the user to say yes or no
     OPENED = "opened"  # the user said yes; a case is working on it
     DISMISSED = "dismissed"
+
+
+class SignInProblem(StrEnum):
+    """Why signing in didn't work. The sign-in page explains it."""
+
+    NOT_INVITED = "not_invited"
+    FAILED = "failed"
 
 
 class FindingDecision(StrEnum):

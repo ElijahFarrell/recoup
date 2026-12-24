@@ -141,6 +141,14 @@ export const InputSource = {
 } as const;
 export type InputSource = ValueOf<typeof InputSource>;
 
+// Why signing in didn't work. The API adds it to the address it sends you back to.
+export const SignInProblem = {
+  NotInvited: "not_invited",
+  Failed: "failed",
+} as const;
+export type SignInProblem = ValueOf<typeof SignInProblem>;
+export const SIGN_IN_PROBLEM_PARAM = "sign_in_problem";
+
 export const ApprovalStatus = {
   Pending: "pending",
   Approved: "approved",
@@ -509,3 +517,8 @@ export const LiveViewMessage = {
   Playing: "KERNEL_PLAYING",
   ConnectionFailed: "KERNEL_CONNECTION_FAILED",
 } as const;
+
+export const SIGN_IN_PROBLEM_LABELS: Record<SignInProblem, string> = {
+  [SignInProblem.NotInvited]: "ReCoup is invite-only for now, and that email isn't on the list.",
+  [SignInProblem.Failed]: "Signing in didn't finish. Try again.",
+};

@@ -487,6 +487,22 @@ Code enforces this, not the prompt. `click` refuses a button whose words sound f
 
 **Not chosen:** deploying from GitHub Actions (needs a Vercel token stored in GitHub, for little gain), and Blacksmith (faster machines for the same jobs, which take seconds).
 
+## D40 · Signing in with WorkOS, through the API ✅
+*2026-12-24*
+
+**Decision:** FastAPI runs the WorkOS login and keeps the session in an encrypted cookie that page scripts can't read (`login.py`, `login_api.py`). The browser attaches it to every request, including the live stream and file links, which can't carry a login header. For that, the web app and the API must be one site: Vercel routes `/api`, and locally `next.config.ts` does. CORS is gone.
+
+**Closed by default:** the check sits in front of all routes, and `OPEN_PATHS` lists the three exceptions. `tests/test_login.py` lists the API's own routes, tries each one signed out, and tries each one that takes an id as another person.
+
+**Cases belong to a workspace.** Everyone gets their own on first sign-in. `cases.owner_id` stays and means *whose connected accounts the agent uses*: a user today, a workspace once companies have their own. `case_inbox.author_id` and `approvals.decided_by` record who did what.
+
+**Invite-only**, from `INVITED_EMAILS`, checked on every request. Each person can start 100 runs a day, because runs cost money.
+
+**Renewing a session:** WorkOS's access token lasts five minutes, and a page may send many requests just as it runs out. Tested against WorkOS: eight renewals at once all work.
+
+**No login on your own machine:** without a WorkOS key everything belongs to one local user. The Vercel app refuses to start that way.
+
+**Not chosen:** WorkOS's Next.js library, which would put Next.js between the browser and every request just to attach a token. And WorkOS organizations as workspaces: our own tables let one query check access and fetch the data.
+
 ## Open questions ❓
 - **LangSmith Deployment:** still the comparison milestone (M19).
-- **A second user:** what changes when `DEV_USER_ID` becomes a WorkOS user (M15).

@@ -8,7 +8,7 @@ There is no long-lived worker process here. Instead:
 If Vercel cuts a pass off, nothing is lost. It's the same as a crashed worker: the lease runs
 out, and the next pass resumes the run from its checkpoint.
 
-Signing in is Vercel's job for now: Deployment Protection keeps everyone but the owner out.
+Nobody gets in without signing in (login_api.py), so this refuses to start without WorkOS.
 """
 
 import asyncio
@@ -18,15 +18,17 @@ import os
 from typing import Annotated
 
 from fastapi import FastAPI, Header, HTTPException, Request
+from sqlalchemy import select
 from vercel.functions import wait_until
 
 from .api import create_app
 from .config import get_settings
 from .connectors import ConnectorError
-from .constants import DEV_USER_ID, ConnectorName
+from .constants import ConnectorName
 from .db import Database
 from .email_scan import scan_mailbox
-from .services import make_accounts, make_browser, make_orchestrator, make_worker
+from .models import User
+from .services import WORKOS_KEY_ENV, make_accounts, make_browser, make_login, make_orchestrator, make_worker
 
 # The function may run for 300 seconds. Stop taking new work early enough to finish a run.
 MAX_WORK_SECONDS = 200
@@ -40,6 +42,9 @@ database = Database(settings.database_url)
 accounts = make_accounts()
 orchestrator = make_orchestrator(settings)
 worker = make_worker(settings, database)
+login = make_login(settings)
+if login is None:
+    raise RuntimeError(f"{WORKOS_KEY_ENV} is not set, and without it anyone could use ReCoup")
 
 app = FastAPI(title="ReCoup on Vercel")
 
@@ -57,14 +62,17 @@ def daily(authorization: Annotated[str, Header()] = "") -> dict[str, int]:
     """Called by Vercel's cron, which sends CRON_SECRET."""
     if not hmac.compare_digest(authorization, f"Bearer {os.environ['CRON_SECRET']}"):
         raise HTTPException(401, "wrong cron secret")
+    with database.transaction() as session:
+        user_ids = session.scalars(select(User.id)).all()
     new_findings = 0
-    try:
-        if accounts and ConnectorName.GMAIL in accounts.connectors.connected(DEV_USER_ID):
-            new_findings = scan_mailbox(database, accounts.mailbox, orchestrator, DEV_USER_ID)
-    except ConnectorError:
-        logger.exception("the email scan failed; follow-ups still run")
+    for user_id in user_ids if accounts else ():
+        try:
+            if ConnectorName.GMAIL in accounts.connectors.connected(user_id):
+                new_findings += scan_mailbox(database, accounts.mailbox, orchestrator, user_id)
+        except ConnectorError:
+            logger.exception("an email scan failed; the others and follow-ups still run")
     worker.run_until_done(MAX_WORK_SECONDS)
     return {"new_findings": new_findings}
 
 
-app.mount("/api", create_app(database, accounts, orchestrator, make_browser()))
+app.mount("/api", create_app(database, accounts, orchestrator, make_browser(), login))
