@@ -5,8 +5,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { useConnectStep } from "@/hooks/useConnectStep";
 import type { PendingStep } from "@/lib/caseDigest";
 import { CONNECTOR_LABELS, type ConnectorName } from "@/lib/constants";
-import { CONNECTOR_ICONS } from "@/lib/connectorIcons";
 import { routes } from "@/lib/routes";
+import { ConnectorLogo } from "./ConnectorLogo";
 
 type ConnectCardProps = { step: PendingStep; connector: ConnectorName; caseTitle?: string };
 
@@ -14,12 +14,11 @@ type ConnectCardProps = { step: PendingStep; connector: ConnectorName; caseTitle
 // comes back to this case, and the agent carries on from there.
 export function ConnectCard({ step, connector, caseTitle }: ConnectCardProps) {
   const { connect, decline, isConnected, isOpening, isSaving, isError } = useConnectStep(step, connector);
-  const Icon = CONNECTOR_ICONS[connector];
 
   return (
     <Item variant="outline">
-      <ItemMedia variant="icon">
-        <Icon />
+      <ItemMedia>
+        <ConnectorLogo name={connector} />
       </ItemMedia>
       <ItemContent>
         <ItemTitle>{isConnected ? `${CONNECTOR_LABELS[connector].name} is connected` : step.title}</ItemTitle>

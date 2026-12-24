@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   description: "Case agents that get your money back from billing errors, refunds and forgotten subscriptions, and ask before they send anything.",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default function RootLayout({ children, modal }: { children: React.ReactNode; modal: React.ReactNode }) {
   return (
     // suppressHydrationWarning: the theme script sets the dark class before React hydrates.
     <html lang="en" className={interfaceFont.variable} suppressHydrationWarning>
@@ -25,6 +25,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <SidebarProvider>
             <AppSidebar />
             <SidebarInset className="h-svh min-w-0">{children}</SidebarInset>
+            {modal}
           </SidebarProvider>
         </Providers>
       </body>

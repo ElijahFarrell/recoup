@@ -465,6 +465,15 @@ Code enforces this, not the prompt. `click` refuses a button whose words sound f
 
 **Reconnecting:** the live view sometimes fails to connect in Firefox. Kernel tells the page when that happens, and the panel tries again up to three times.
 
+## D38 · Connecting apps is a pop-up, with its own address ✅
+*2026-12-22*
+
+**Decision:** the Connectors link opens a catalog over the page you're on: search, categories, and what's connected. A half-written message in a case is still there when you close it. Disconnecting is under "connected", away from the Connect buttons.
+
+**How:** the pop-up is `/connectors`, through a Next.js intercepted route (`web/app/@modal`). Following a link inside the app opens the pop-up. Loading the address directly shows the same catalog as a page, which is where a sign-in comes back to. So no link and nothing in the backend had to change.
+
+**Only apps the agent can use are listed.** Composio has many more, but each one needs its own read actions and tools (D25) before connecting it does anything.
+
 ## Open questions ❓
 - **LangSmith Deployment:** still the comparison milestone (M19).
 - **A second user:** what changes when `DEV_USER_ID` becomes a WorkOS user (M15).

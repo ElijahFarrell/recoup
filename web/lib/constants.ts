@@ -115,6 +115,16 @@ export const ConnectorName = {
 } as const;
 export type ConnectorName = ValueOf<typeof ConnectorName>;
 
+export const ConnectorCategory = {
+  Email: "email",
+  FilesAndCalendar: "files_and_calendar",
+} as const;
+export type ConnectorCategory = ValueOf<typeof ConnectorCategory>;
+
+// What the connectors screen shows: everything, one category, or only what you've connected.
+export const ConnectorFilter = { All: "all", ...ConnectorCategory, Connected: "connected" } as const;
+export type ConnectorFilter = ValueOf<typeof ConnectorFilter>;
+
 export const FindingDecision = {
   Open: "open",
   Dismiss: "dismiss",
@@ -353,13 +363,22 @@ export const STEP_OUTCOME_LABELS: Record<StepOutcome, string> = {
 export const DECLINED_TO_CONNECT = "I'd rather not connect it.";
 
 export const CONNECTOR_LABELS: Record<ConnectorName, { name: string; use: string }> = {
-  [ConnectorName.Gmail]: {
-    name: "Gmail",
-    use: "Finds bills, receipts and replies, spots charges to ask you about, and sends the emails you approve.",
-  },
+  [ConnectorName.Gmail]: { name: "Gmail", use: "Finds bills and replies. Sends what you approve." },
   [ConnectorName.Outlook]: { name: "Outlook", use: "Finds bills, receipts and replies. Can't send yet." },
-  [ConnectorName.GoogleDrive]: { name: "Google Drive", use: "Finds saved bills and contracts by what they contain." },
+  [ConnectorName.GoogleDrive]: { name: "Google Drive", use: "Finds saved bills and contracts." },
   [ConnectorName.GoogleCalendar]: { name: "Google Calendar", use: "Checks when an appointment or booking was." },
+};
+
+export const CONNECTOR_CATEGORIES: Record<ConnectorName, ConnectorCategory> = {
+  [ConnectorName.Gmail]: ConnectorCategory.Email,
+  [ConnectorName.Outlook]: ConnectorCategory.Email,
+  [ConnectorName.GoogleDrive]: ConnectorCategory.FilesAndCalendar,
+  [ConnectorName.GoogleCalendar]: ConnectorCategory.FilesAndCalendar,
+};
+
+export const CONNECTOR_CATEGORY_LABELS: Record<ConnectorCategory, string> = {
+  [ConnectorCategory.Email]: "Email",
+  [ConnectorCategory.FilesAndCalendar]: "Files and calendar",
 };
 
 export const INPUT_SOURCE_LABELS: Record<InputSource, string> = {
