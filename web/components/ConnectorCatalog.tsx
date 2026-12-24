@@ -20,8 +20,8 @@ const FILTER_CHIPS = [
   ...Object.values(ConnectorCategory).map((category) => ({ filter: category, label: CONNECTOR_CATEGORY_LABELS[category] })),
 ];
 
-// The apps your agents can use. Shown in a pop-up, and on its own page after a sign-in.
-export function ConnectorCatalog({ heading }: { heading: React.ReactNode }) {
+// The apps your agents can use.
+export function ConnectorCatalog() {
   const catalog = useConnectorCatalog();
   const isShowingConnected = catalog.filter === ConnectorFilter.Connected;
 
@@ -29,7 +29,7 @@ export function ConnectorCatalog({ heading }: { heading: React.ReactNode }) {
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-3">
         <div className="flex min-h-8 items-center justify-between gap-4">
-          {heading}
+          <h2 className="text-lg font-medium">Connectors</h2>
           {catalog.connected.length > 0 && (
             <ConnectedButton
               connected={catalog.connected}

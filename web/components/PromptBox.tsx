@@ -19,7 +19,7 @@ type PromptBoxProps = Omit<React.ComponentProps<typeof InputGroupTextarea>, "val
   children?: React.ReactNode;
 };
 
-// The one text box in ReCoup, for opening a case and for talking to its agent.
+// The one text box in Recoup, for opening a case and for talking to its agent.
 // Enter sends, Shift+Enter adds a line. Files can be picked, pasted or dropped on it.
 export function PromptBox({
   label,

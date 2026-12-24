@@ -1,6 +1,6 @@
 ---
 name: general-refund
-description: Any other money owed to the user, such as a refund that never arrived, a deposit, a late or missing delivery, a cancelled booking or a wrong charge.
+description: Any other money owed, such as a refund that never arrived, a deposit, a late or missing delivery, a cancelled booking or a wrong charge.
 ---
 # Getting money back
 

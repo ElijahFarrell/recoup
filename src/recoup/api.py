@@ -6,6 +6,7 @@ API makes itself is the email scan the user asks for, because they're waiting fo
 
 import asyncio
 from collections.abc import AsyncIterator
+from dataclasses import asdict
 from typing import Annotated, Any
 from urllib.parse import quote
 
@@ -15,6 +16,7 @@ from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 
+from .agent.playbooks import default_playbooks
 from .approvals import ApprovalAlreadyDecided, approval_to_dict, decide
 from .browser import BrowserError, KernelBrowser, NoPageOpen
 from .config import get_settings
@@ -144,7 +146,7 @@ def create_app(
     """Without `accounts` (no Composio key) there is nothing to connect or scan, and without `browser`
     (no Kernel key) nothing to look at. The API says so. Without `login`, everyone is the dev user."""
     settings = get_settings()
-    app = FastAPI(title="ReCoup API")
+    app = FastAPI(title="Recoup API")
     app.state.database = database or Database(settings.database_url)
     add_login(app, app.state.database, login, settings.web_url)
 
@@ -409,8 +411,8 @@ def create_app(
     def connect_account(
         user_id: CurrentUserId, name: ConnectorName, accounts: AccountsDependency, database: DatabaseDependency, case_id: str | None = None
     ) -> dict[str, str]:
-        """Where to sign in. Afterwards the user lands back on the case that asked, or on the connectors page."""
-        page = "connectors"
+        """Where to sign in. Afterwards the user lands back on the case that asked, or on the connectors in Settings."""
+        page = "settings/connectors"
         if case_id:
             with database.transaction() as session:
                 page = f"cases/{load_case(session, user_id, case_id).id}"
@@ -419,6 +421,12 @@ def create_app(
     @app.delete("/connectors/{name}", status_code=204)
     def disconnect_account(user_id: CurrentUserId, name: ConnectorName, accounts: AccountsDependency) -> None:
         accounts.connectors.disconnect(user_id, name)
+
+    # ---------- playbooks ----------
+
+    @app.get("/playbooks")
+    def list_playbooks() -> list[dict[str, str]]:
+        return [asdict(playbook) for playbook in default_playbooks()]
 
     # ---------- what the email scan found ----------
 

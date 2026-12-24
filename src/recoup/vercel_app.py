@@ -1,4 +1,4 @@
-"""ReCoup on Vercel: the API and the worker in one function.
+"""Recoup on Vercel: the API and the worker in one function.
 
 There is no long-lived worker process here. Instead:
 - Any request that writes also starts a worker pass, which carries on after the response is
@@ -44,9 +44,9 @@ orchestrator = make_orchestrator(settings)
 worker = make_worker(settings, database)
 login = make_login(settings)
 if login is None:
-    raise RuntimeError(f"{WORKOS_KEY_ENV} is not set, and without it anyone could use ReCoup")
+    raise RuntimeError(f"{WORKOS_KEY_ENV} is not set, and without it anyone could use Recoup")
 
-app = FastAPI(title="ReCoup on Vercel")
+app = FastAPI(title="Recoup on Vercel")
 
 
 @app.middleware("http")

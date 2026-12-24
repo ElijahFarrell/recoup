@@ -51,7 +51,7 @@ class _SimulatedDatetime(datetime):
 
 
 def install_simulated_clock() -> None:
-    """Every timestamp in ReCoup comes from recoup.db.utc_now, so shifting this one name shifts them all."""
+    """Every timestamp in Recoup comes from recoup.db.utc_now, so shifting this one name shifts them all."""
     recoup.db.datetime = _SimulatedDatetime
 
 

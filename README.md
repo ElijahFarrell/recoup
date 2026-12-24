@@ -1,8 +1,8 @@
-# ReCoup
+# Recoup
 
 A durable case manager that wins back refunds, billing errors and disputes for weeks, and asks before it speaks for you.
 
-You open a case ("Starz charged me for another year"). ReCoup works out what kind of problem it is, drafts the email, waits for your approval, sends it, schedules a follow-up in 10 days, notices when the reply arrives, and keeps going until the money's back. A case can stay open for weeks without any process waiting on it.
+You open a case ("Starz charged me for another year"). Recoup works out what kind of problem it is, drafts the email, waits for your approval, sends it, schedules a follow-up in 10 days, notices when the reply arrives, and keeps going until the money's back. A case can stay open for weeks without any process waiting on it.
 
 Built on [Deep Agents](https://github.com/langchain-ai/deepagents) and LangGraph. It's a learning project for persistent agents, with these goals:
 - runs that survive crashes;
@@ -149,7 +149,7 @@ langgraph.json      for the LangSmith Deployment milestone
 - `DATABASE_URL` and `CHECKPOINT_URL`: SQLite under `data/` by default. Postgres works too. On Vercel, `DATABASE_URL_UNPOOLED` from Neon wins over both.
 - `KERNEL_API_KEY` (optional): gives the agent a web browser. Without it, the agent gives you steps to do on websites instead. The free tier is enough.
 - `COMPOSIO_API_KEY` (optional): turns on the Connectors page. With Gmail connected, approved emails are **really sent**. Without the key, sending is fake. The free tier is enough.
-- `WEB_URL`: where you open ReCoup.
+- `WEB_URL`: where you open Recoup.
 - `WORKOS_API_KEY`, `WORKOS_CLIENT_ID`, `SESSION_COOKIE_KEY` and `INVITED_EMAILS` (optional locally, required on Vercel): signing in. Without them there is no login and everything belongs to one local user.
 - `EVENT_POLL_SECONDS`: how often a live stream checks for new events.
 - `RECOUP_API_URL`: where the CLI finds the API.

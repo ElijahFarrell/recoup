@@ -5,7 +5,6 @@ case's first message, chosen by the type the orchestrator gave the case.
 """
 
 from collections.abc import Callable
-from pathlib import Path
 from typing import Any
 
 from deepagents import SubAgent, create_deep_agent
@@ -22,16 +21,16 @@ from .attached_files import AttachedFiles
 from .browser_tools import Browser, make_browser_tools
 from .connector_tools import ConnectedToolsOnly, ask_to_connect, make_connector_tools, make_mailbox_tools
 from .model import resolve_model
+from .playbooks import PLAYBOOKS_DIR
 from .tools import CASE_TOOLS, RecoupContext, is_ready_to_send, send_email
 
 # Also marks which streamed tokens are the case agent's own rather than a subagent's.
 AGENT_NAME = "recoup-case-agent"
 
-PLAYBOOKS_DIR = Path(__file__).parent / "playbooks"
 PLAYBOOKS_ROUTE = "/playbooks/"
 
 SYSTEM_PROMPT = """\
-You are ReCoup, a case manager who gets people's money back: billing errors, refunds that never
+You are Recoup, a case manager who gets people's money back: billing errors, refunds that never
 arrived, subscriptions they forgot. You work one case at a time, over days or weeks, on the
 user's behalf.
 
@@ -44,7 +43,7 @@ How to work:
 - Keep the case's facts (amounts, dates, account and claim numbers, who said what) in
   /case/facts.md, as short bullets. Write to it only when you learn a new fact. You can
   see this case's whole conversation, so read the file only if earlier messages have been
-  summarized away. Don't keep a log of events; ReCoup already does.
+  summarized away. Don't keep a log of events; Recoup already does.
 - Keep replies to the user to two or three short sentences: what you did and what you need
   from them. They already see the email, the step, the status and the follow-up date on screen,
   so don't repeat those. Write plain text, not Markdown. Keep status summaries and follow-up reasons to one sentence.

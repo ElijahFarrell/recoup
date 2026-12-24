@@ -1,6 +1,6 @@
 """The user's connected accounts (Gmail, Outlook, Drive, Calendar), through Composio.
 
-Composio holds the sign-ins and makes the calls. ReCoup only has an API key and asks for a
+Composio holds the sign-ins and makes the calls. Recoup only has an API key and asks for a
 call on behalf of one owner. There are exactly two ways through here:
 
 - `read` runs an action from ReadAction, and `download` fetches a file one of them points to. They only look things up.

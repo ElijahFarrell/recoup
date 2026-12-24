@@ -1,6 +1,6 @@
 "use client";
 
-import { InboxIcon, PlugIcon, SquarePenIcon } from "lucide-react";
+import { InboxIcon, SquarePenIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -23,9 +23,8 @@ import { useHotkeys } from "@/hooks/useHotkeys";
 import type { CaseDigest } from "@/lib/caseDigest";
 import { AGENT_STATUS_LABELS, Hotkey } from "@/lib/constants";
 import { routes } from "@/lib/routes";
-import { AccountMenu } from "./AccountMenu";
+import { AccountButton } from "./AccountButton";
 import { StatusDot } from "./StatusDot";
-import { ThemeToggle } from "./ThemeToggle";
 
 // Every case has its own agent, and this is the whole navigation: what needs you, then the cases.
 export function AppSidebar() {
@@ -41,10 +40,10 @@ export function AppSidebar() {
   const closeOnMobile = () => setOpenMobile(false);
 
   return (
-    <Sidebar>
+    <Sidebar variant="inset">
       <SidebarHeader>
         <Link href={routes.home} onClick={closeOnMobile} className="px-2 pt-2 pb-1 text-base font-semibold tracking-tight">
-          ReCoup
+          Recoup
         </Link>
         <SidebarMenu>
           <SidebarMenuItem>
@@ -61,21 +60,14 @@ export function AppSidebar() {
             </SidebarMenuButton>
             {waitingCount > 0 && <SidebarMenuBadge>{waitingCount}</SidebarMenuBadge>}
           </SidebarMenuItem>
-          <SidebarMenuItem>
-            <SidebarMenuButton isActive={pathname === routes.connectors} render={<Link href={routes.connectors} onClick={closeOnMobile} />}>
-              <PlugIcon />
-              Connectors
-            </SidebarMenuButton>
-          </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
         <CaseGroup label="Cases" digests={openDigests} pathname={pathname} onNavigate={closeOnMobile} />
         <CaseGroup label="Won and closed" digests={finishedDigests} pathname={pathname} onNavigate={closeOnMobile} />
       </SidebarContent>
-      <SidebarFooter className="items-start">
-        <ThemeToggle />
-        <AccountMenu />
+      <SidebarFooter>
+        <AccountButton onNavigate={closeOnMobile} />
       </SidebarFooter>
     </Sidebar>
   );

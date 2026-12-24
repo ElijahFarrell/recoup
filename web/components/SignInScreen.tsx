@@ -14,7 +14,7 @@ export function SignInScreen() {
     <main className="flex min-h-svh">
       <Empty>
         <EmptyHeader>
-          <EmptyTitle className="text-2xl font-semibold tracking-tight">ReCoup</EmptyTitle>
+          <EmptyTitle className="text-2xl font-semibold tracking-tight">Recoup</EmptyTitle>
           <EmptyDescription>Case agents that get your money back, and ask before they send anything.</EmptyDescription>
         </EmptyHeader>
         <EmptyContent>

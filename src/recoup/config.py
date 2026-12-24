@@ -41,7 +41,7 @@ class Settings:
     database_url: str = DEFAULT_DATABASE_URL
     checkpoint_url: str = DEFAULT_CHECKPOINT_URL
     api_url: str = "http://127.0.0.1:8000"
-    # Where people reach ReCoup, for sending them back after they sign in or connect an account.
+    # Where people reach Recoup, for sending them back after they sign in or connect an account.
     web_url: str = "http://localhost:3000"
 
     # Worker timing.

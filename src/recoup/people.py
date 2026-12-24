@@ -1,4 +1,4 @@
-"""Who uses ReCoup, and which cases they may see.
+"""Who uses Recoup, and which cases they may see.
 
 A case belongs to a workspace, and a person sees the cases of every workspace they're in. Today
 that's always one: their own, made the first time they sign in.

@@ -1,6 +1,6 @@
 ---
 name: forgotten-subscription
-description: A subscription, free trial or membership the user forgot to cancel, was charged for after cancelling, or doesn't recognize.
+description: A subscription, free trial or membership that was forgotten, charged for after cancelling, or not recognized.
 ---
 # Forgotten or unwanted subscription
 

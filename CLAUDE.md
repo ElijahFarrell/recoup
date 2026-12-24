@@ -1,6 +1,6 @@
-# ReCoup: rules for working in this repo
+# Recoup: rules for working in this repo
 
-ReCoup is a learning project. The owner learns by making the design decisions and reading the code, not by writing most of it. So every change should be easy to read, and every non-obvious choice should be explained in code comments or `docs/decisions.md`.
+Recoup is a learning project. The owner learns by making the design decisions and reading the code, not by writing most of it. So every change should be easy to read, and every non-obvious choice should be explained in code comments or `docs/decisions.md`.
 
 ## Decisions
 - **Ask before any one-way door.** Ask the owner first about anything with long-term impact that's costly to undo:

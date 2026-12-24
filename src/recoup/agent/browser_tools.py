@@ -144,7 +144,7 @@ def make_browser_tools(browser: Browser) -> list[BaseTool]:
         dedupe_key = f"button_pressed:{runtime.tool_call_id}"
         with runtime.context.database.transaction() as session:
             if has_event(session, case_id, dedupe_key):
-                raise BrowserOutcomeUnknown("this may already have been pressed before ReCoup restarted. Look at the page before anything else.")
+                raise BrowserOutcomeUnknown("this may already have been pressed before Recoup restarted. Look at the page before anything else.")
         control = browser.find_control(owner_id, case_id, ref)
         if control.label.lower() != approved.label.strip().lower() or control.site != site_of(f"https://{approved.site.removeprefix('https://')}"):
             raise BrowserError(f"not pressed: {ref} is now \"{control.label}\" on {control.site}, and that isn't what the user was shown. Ask again with the right words.")

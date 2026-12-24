@@ -1,4 +1,4 @@
-"""Every status, kind and source in ReCoup, defined once.
+"""Every status, kind and source in Recoup, defined once.
 
 They're StrEnums, so each member *is* its string value: it's stored in the database, sent
 over the API and compared with plain strings unchanged. Renaming a value is a data change

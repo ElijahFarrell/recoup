@@ -4,6 +4,7 @@ export const queryKeys = {
   account: ["account"] as const,
   cases: ["cases"] as const,
   connectors: ["connectors"] as const,
+  playbooks: ["playbooks"] as const,
   browser: ["browser"] as const,
   liveView: (caseId: string) => ["live-view", caseId] as const,
   findings: ["findings"] as const,

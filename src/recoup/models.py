@@ -1,4 +1,4 @@
-"""ReCoup's tables. Everything a case needs to survive a crash lives here or in the checkpointer.
+"""Recoup's tables. Everything a case needs to survive a crash lives here or in the checkpointer.
 
 Naming: a *case* is one long-lived dispute (one LangGraph thread, thread_id = case id).
 """

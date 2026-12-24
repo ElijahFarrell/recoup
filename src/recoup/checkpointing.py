@@ -1,7 +1,7 @@
 """The LangGraph checkpointer: SQLite locally, Postgres when deployed.
 
 It owns its own tables and commits on its own connection, so a checkpoint write and a
-ReCoup table write are never one transaction. That's why every ReCoup write a step makes
+Recoup table write are never one transaction. That's why every Recoup write a step makes
 must be safe to repeat.
 """
 

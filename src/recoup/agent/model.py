@@ -6,7 +6,7 @@ MODEL is `<provider>:<model>`:
 - `anthropic:claude-opus-5-5`, `openai:...`, etc.: straight to that provider via
   LangChain's `init_chat_model`, with that provider's own key.
 
-Switching providers is a config change. Nothing else in ReCoup knows which model it runs.
+Switching providers is a config change. Nothing else in Recoup knows which model it runs.
 """
 
 import os

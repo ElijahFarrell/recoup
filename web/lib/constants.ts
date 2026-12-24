@@ -83,6 +83,21 @@ export const AgentMode = {
 } as const;
 export type AgentMode = ValueOf<typeof AgentMode>;
 
+// The parts of Settings. Each is the last piece of its address.
+export const SettingsSection = {
+  General: "general",
+  Connectors: "connectors",
+  Playbooks: "playbooks",
+} as const;
+export type SettingsSection = ValueOf<typeof SettingsSection>;
+
+export const Theme = {
+  System: "system",
+  Light: "light",
+  Dark: "dark",
+} as const;
+export type Theme = ValueOf<typeof Theme>;
+
 export const MediaType = {
   Jpeg: "image/jpeg",
   Png: "image/png",
@@ -163,7 +178,7 @@ export const Decision = {
 } as const;
 export type Decision = ValueOf<typeof Decision>;
 
-// Tool names the agent can call: ReCoup's own (src/recoup/agent/*tools.py) and Deep Agents'
+// Tool names the agent can call: Recoup's own (src/recoup/agent/*tools.py) and Deep Agents'
 // built-ins. Anything else falls back to a humanized tool name.
 export const AgentTool = {
   SendEmail: "send_email",
@@ -362,6 +377,18 @@ export const AGENT_MODE_LABELS: Record<AgentMode, { name: string; description: s
   [AgentMode.FullAccess]: { name: "Full access", description: "Asks about nothing. Emails go straight out, and buttons get pressed." },
 };
 
+export const SETTINGS_SECTION_LABELS: Record<SettingsSection, string> = {
+  [SettingsSection.General]: "General",
+  [SettingsSection.Connectors]: "Connectors",
+  [SettingsSection.Playbooks]: "Playbooks",
+};
+
+export const THEME_LABELS: Record<Theme, string> = {
+  [Theme.System]: "System",
+  [Theme.Light]: "Light",
+  [Theme.Dark]: "Dark",
+};
+
 export const STEP_OUTCOME_LABELS: Record<StepOutcome, string> = {
   [StepOutcome.Done]: "Done",
   [StepOutcome.Stuck]: "I got stuck",
@@ -414,8 +441,8 @@ export const DECISION_PENDING_LABELS: Record<Decision, string> = {
 };
 
 const DECISION_RESULTS: Record<Decision, string> = {
-  [Decision.Approve]: "Approved. ReCoup is on it.",
-  [Decision.Reject]: "Rejected. ReCoup will take another look.",
+  [Decision.Approve]: "Approved. Recoup is on it.",
+  [Decision.Reject]: "Rejected. Recoup will take another look.",
 };
 
 // What the user sees right after a decision lands. `decidedVia` is unknown for a moment after
@@ -433,13 +460,13 @@ export const DECISION_NOTICES: Record<
     decision && decidedVia ? `${DECISION_LABELS[decision]} ${INPUT_SOURCE_LABELS[decidedVia]}.` : "",
 };
 
-export const DECIDE_ERROR_MESSAGE = "Couldn't reach ReCoup, so nothing was decided. Try again.";
+export const DECIDE_ERROR_MESSAGE = "Couldn't reach Recoup, so nothing was decided. Try again.";
 
 export const CONNECTION_STATUS_LABELS: Record<ConnectionStatus, string> = {
   [ConnectionStatus.Connecting]: "Connecting",
   [ConnectionStatus.Live]: "Live",
   [ConnectionStatus.Reconnecting]: "Reconnecting",
-  [ConnectionStatus.Offline]: "Can't reach ReCoup",
+  [ConnectionStatus.Offline]: "Can't reach Recoup",
 };
 
 export const AGENT_WORK_LABELS: Record<AgentWorkState, string> = {
@@ -489,7 +516,7 @@ export const TIMELINE_LABELS: Record<TimelineEntryKind, string> = {
   [TimelineEntryKind.EmailReceived]: "Email from",
   [TimelineEntryKind.FollowUpDue]: "Time to follow up",
   [TimelineEntryKind.AgentWork]: "Worked on the case",
-  [TimelineEntryKind.AgentMessage]: "ReCoup",
+  [TimelineEntryKind.AgentMessage]: "Recoup",
   [TimelineEntryKind.DraftReady]: "Drafted an email to",
   [TimelineEntryKind.DraftWithdrawn]: "Dropped that request, because something new came in",
   [TimelineEntryKind.StepSuggested]: "Gave you a step",
@@ -508,8 +535,8 @@ export const LOOKUP_REQUEST_LABEL = "Asked to look in your accounts";
 
 // Failures that reach the timeline outside an agent run.
 export const PROBLEM_LABELS: Record<typeof EventKind.RunFailed | typeof EventKind.InputDeadLettered, string> = {
-  [EventKind.RunFailed]: "A run stopped with an error. ReCoup will try again.",
-  [EventKind.InputDeadLettered]: "ReCoup gave up on an input after repeated failures.",
+  [EventKind.RunFailed]: "A run stopped with an error. Recoup will try again.",
+  [EventKind.InputDeadLettered]: "Recoup gave up on an input after repeated failures.",
 };
 
 // What Kernel's live view tells the page it's embedded in.
@@ -519,6 +546,6 @@ export const LiveViewMessage = {
 } as const;
 
 export const SIGN_IN_PROBLEM_LABELS: Record<SignInProblem, string> = {
-  [SignInProblem.NotInvited]: "ReCoup is invite-only for now, and that email isn't on the list.",
+  [SignInProblem.NotInvited]: "Recoup is invite-only for now, and that email isn't on the list.",
   [SignInProblem.Failed]: "Signing in didn't finish. Try again.",
 };

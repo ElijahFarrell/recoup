@@ -4,7 +4,7 @@ export const API_URL = "/api";
 
 const IS_DEVELOPMENT = process.env.NODE_ENV !== "production";
 
-// Whoever sees "can't reach ReCoup" here is the one who starts the API.
+// Whoever sees "can't reach Recoup" here is the one who starts the API.
 export const IS_API_LOCAL = IS_DEVELOPMENT;
 
 // Developer affordances (simulating an inbound email) show in development, or when asked for.

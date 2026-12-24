@@ -1,6 +1,6 @@
 // Turns a case's raw event log into a readable timeline.
 //
-// What people said (you, ReCoup, the other side) and what happened (a draft, a decision, a send,
+// What people said (you, Recoup, the other side) and what happened (a draft, a decision, a send,
 // a follow-up) each get an entry. Bookkeeping events (run.*, tool.result, email.queued) don't.
 // The agent's tool calls inside one run collapse into a single "worked through N steps" entry,
 // written as plain sentences.

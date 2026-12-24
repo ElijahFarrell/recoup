@@ -66,7 +66,7 @@ function LoadingCases() {
 function MoneyLine({ inDispute, recovered, openCount }: { inDispute: number | null; recovered: number | null; openCount: number }) {
   const openCases = `${openCount} open ${openCount === 1 ? "case" : "cases"}`;
   return (
-    <p className="text-xl font-medium tracking-tight text-balance">
+    <p className="text-2xl font-medium tracking-tight text-balance">
       {inDispute !== null ? `${formatMoney(inDispute)} in dispute across ${openCases}.` : `${openCases}.`}
       {recovered !== null && ` ${formatMoney(recovered)} recovered so far.`}
     </p>

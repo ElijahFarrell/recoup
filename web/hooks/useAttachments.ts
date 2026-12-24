@@ -55,5 +55,5 @@ export function useAttachments() {
 function explain(error: unknown): string {
   if (error instanceof UnreadablePhoto) return error.message;
   if (error instanceof ApiError) return error.detail ?? "Couldn't upload that. Remove it and try again.";
-  return "Couldn't reach ReCoup. Remove it and try again.";
+  return "Couldn't reach Recoup. Remove it and try again.";
 }

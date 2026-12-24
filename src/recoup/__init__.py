@@ -1,4 +1,4 @@
-"""ReCoup: a durable case manager that wins back refunds and billing errors for weeks."""
+"""Recoup: a durable case manager that wins back refunds and billing errors for weeks."""
 
 
 def main() -> None:

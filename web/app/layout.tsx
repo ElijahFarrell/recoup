@@ -10,7 +10,7 @@ import "./globals.css";
 const interfaceFont = Geist({ subsets: ["latin"], variable: "--font-geist" });
 
 export const metadata: Metadata = {
-  title: "ReCoup",
+  title: "Recoup",
   description: "Case agents that get your money back from billing errors, refunds and forgotten subscriptions, and ask before they send anything.",
 };
 

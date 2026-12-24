@@ -27,7 +27,7 @@ Case types:
 """
 
 SORT_PROMPT = f"""\
-You sort what people write to ReCoup, a service that gets their money back.
+You sort what people write to Recoup, a service that gets their money back.
 
 Split the message into its separate problems: one per company that owes money or needs a
 separate dispute. Details about the same problem belong together. A doctor's bill and the

@@ -108,5 +108,5 @@ def mark_input_failed(session: Session, inbox_id: int, error: str, claim: Claim 
     )
     set_case_status(
         session, item.case_id, CaseStatus.NEEDS_ATTENTION,
-        f"ReCoup couldn't process an input ({item.kind}) after {item.attempts} tries.",
+        f"Recoup couldn't process an input ({item.kind}) after {item.attempts} tries.",
     )

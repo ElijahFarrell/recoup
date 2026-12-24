@@ -504,5 +504,14 @@ Code enforces this, not the prompt. `click` refuses a button whose words sound f
 
 **Not chosen:** WorkOS's Next.js library, which would put Next.js between the browser and every request just to attach a token. And WorkOS organizations as workspaces: our own tables let one query check access and fetch the data.
 
+## D41 · One Settings pop-up, opened from your name ✅
+*2026-12-24*
+
+**Decision:** connectors, appearance, the mode new cases start in and the playbooks live in one pop-up with an address per section (`/settings/connectors`). It replaces the `/connectors` pop-up of D38 and works the same way: a link inside the app opens it over the page you're on, and loading the address shows it as a page, which is where a connector's sign-in comes back to. The sidebar is left with cases only.
+
+**Switching sections** replaces the address without a navigation (`useSettingsSection.ts`), so closing always goes back to the page behind it.
+
+**Playbooks are shown as the agent reads them** (`GET /playbooks`). Only reading for now: saving your own version needs a table.
+
 ## Open questions ❓
 - **LangSmith Deployment:** still the comparison milestone (M19).

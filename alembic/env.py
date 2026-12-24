@@ -14,7 +14,7 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-from recoup import models  # noqa: E402,F401  (registers ReCoup's tables)
+from recoup import models  # noqa: E402,F401  (registers Recoup's tables)
 from recoup.config import get_settings  # noqa: E402
 from recoup.db import Base  # noqa: E402
 

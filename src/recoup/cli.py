@@ -14,7 +14,7 @@ import typer
 from .config import PROJECT_ROOT, get_settings
 from .constants import DEV_USER_ID, Decision, EventKind, InputSource, LiveEventKind
 
-app = typer.Typer(help="ReCoup: a durable case manager.", no_args_is_help=True)
+app = typer.Typer(help="Recoup: a durable case manager.", no_args_is_help=True)
 
 DIM, BOLD, GREEN, YELLOW, RED, RESET = "\033[2m", "\033[1m", "\033[32m", "\033[33m", "\033[31m", "\033[0m"
 
@@ -49,7 +49,7 @@ def worker(
 
 @app.command("init-db")
 def init_db() -> None:
-    """Create or upgrade the tables: ReCoup's own (Alembic) and LangGraph's checkpoints."""
+    """Create or upgrade the tables: Recoup's own (Alembic) and LangGraph's checkpoints."""
     from alembic.config import Config
 
     from alembic import command

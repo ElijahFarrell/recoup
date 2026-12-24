@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ReCoup · system sketch v1</title>
+<title>Recoup · system sketch v1</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -62,7 +62,7 @@
 </head>
 <body>
 <main>
-  <h1>ReCoup · system sketch v1</h1>
+  <h1>Recoup · system sketch v1</h1>
   <p class="tagline">A durable case manager that wins back refunds, billing errors and disputes for weeks, and asks before it speaks for you.</p>
   <div class="legend">
     <span class="solid">we build it</span>
@@ -97,7 +97,7 @@
 
   <h2>1 · The pieces</h2>
   <p class="caption">Every input, from any interface or from a timer, becomes a row in the case inbox. Only one agent run is active per case at a time. Everything the run does lands in Postgres, and interfaces watch the event log.</p>
-  <div class="canvas"><svg id="system" viewBox="0 0 1400 1000" role="img" aria-label="ReCoup system architecture diagram"></svg></div>
+  <div class="canvas"><svg id="system" viewBox="0 0 1400 1000" role="img" aria-label="Recoup system architecture diagram"></svg></div>
 
   <h2>2 · Life of one case</h2>
   <p class="caption">Blue: something happens out in the world. Green: a short agent run (seconds). Gray: what's left in Postgres. Runs take seconds, and the waits between them last days.</p>
@@ -299,7 +299,7 @@ function sticky(parent, spec) {
   label(canvas, 125, 492, "→ commands in\n← SSE events out", { size: 15, fill: MUTED });
 
   roughRect(canvas, 290, 70, 250, 420, { fill: VIOLET });
-  label(canvas, 415, 102, "ReCoup API", { size: 21, weight: 700 });
+  label(canvas, 415, 102, "Recoup API", { size: 21, weight: 700 });
   label(canvas, 415, 124, "FastAPI · checks WorkOS session", { size: 14, fill: "#3a3a3a" });
   label(canvas, 306, 165, [
     "POST /cases",

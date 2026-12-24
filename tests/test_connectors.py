@@ -205,7 +205,7 @@ def test_a_connect_card_is_shown_once_and_brings_its_user_back_to_the_case(datab
     assert client.post("/connectors/gmail/connect", params={"case_id": "//evil.example"}).status_code == 404
     client.post("/connectors/gmail/connect")
     web_url = get_settings().web_url
-    assert returns == [f"{web_url}/cases/{case_id}", f"{web_url}/connectors"]
+    assert returns == [f"{web_url}/cases/{case_id}", f"{web_url}/settings/connectors"]
 
     assert client.post(f"/cases/{case_id}/steps/call_1", json={"outcome": "done"}).status_code == 202
     worker.run_until_idle()

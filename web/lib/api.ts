@@ -1,4 +1,4 @@
-// Thin client for the ReCoup API. It's on the same site, so the login cookie goes with every request,
+// Thin client for the Recoup API. It's on the same site, so the login cookie goes with every request,
 // the SSE stream and file links included.
 
 import {
@@ -42,6 +42,9 @@ export type ActionRequest = {
 export type Account = { name: string; email: string; can_sign_out: boolean };
 
 export type Connector = { name: ConnectorName; connected: boolean };
+
+// How the agent handles one kind of case. `instructions` is the Markdown the agent reads.
+export type Playbook = { case_type: CaseType; title: string; description: string; instructions: string };
 
 // `available` is false when the server has no Composio key: nothing can be connected, and
 // approved emails are only recorded.
@@ -259,10 +262,11 @@ export const api = {
     request<{ live_view_url: string }>(`/cases/${caseId}/browser/view${stepId ? `?step_id=${stepId}` : ""}`, { method: "POST" }),
   forgetBrowserLogins: () => request<void>("/browser/logins", { method: "DELETE" }),
   listConnectors: () => request<Connectors>("/connectors"),
-  // With a case id, signing in comes back to that case instead of the connectors page.
+  // With a case id, signing in comes back to that case instead of the connectors in Settings.
   connect: ({ name, caseId }: { name: ConnectorName; caseId?: string }) =>
     request<{ sign_in_url: string }>(`/connectors/${name}/connect${caseId ? `?case_id=${caseId}` : ""}`, { method: "POST" }),
   disconnect: (name: ConnectorName) => request<void>(`/connectors/${name}`, { method: "DELETE" }),
+  listPlaybooks: () => request<Playbook[]>("/playbooks"),
   listFindings: () => request<Finding[]>("/findings"),
   scanEmail: () => request<{ new_findings: number }>("/findings/scan", { method: "POST" }),
   decideFinding: (findingId: string, decision: FindingDecision) =>

@@ -1,4 +1,4 @@
-// Phone photos are bigger than ReCoup accepts and than the model can use, so shrink them here.
+// Phone photos are bigger than Recoup accepts and than the model can use, so shrink them here.
 
 const SMALL_ENOUGH_BYTES = 1_500_000;
 const LONGEST_SIDE_PX = 2_000; // still sharp enough to read a printed bill

@@ -1,6 +1,6 @@
 """Database engine and sessions.
 
-ReCoup's own tables live here (see models.py). LangGraph's checkpoint tables are
+Recoup's own tables live here (see models.py). LangGraph's checkpoint tables are
 separate and owned by the checkpointer (see checkpointing.py).
 """
 
@@ -19,7 +19,7 @@ class Base(DeclarativeBase):
 
 
 def utc_now() -> datetime:
-    """Naive UTC. SQLite drops time zones, so every timestamp in ReCoup is naive UTC."""
+    """Naive UTC. SQLite drops time zones, so every timestamp in Recoup is naive UTC."""
     return datetime.now(UTC).replace(tzinfo=None)
 
 
@@ -29,7 +29,7 @@ RowT = TypeVar("RowT", bound="Base")
 def insert_once(session: Session, row: RowT, *identity: ColumnElement[bool]) -> tuple[RowT, bool]:
     """Insert `row` unless a row matching `identity` already exists. Returns (row, inserted).
 
-    This is how every replayed write in ReCoup becomes idempotent (outbox, timers, events):
+    This is how every replayed write in Recoup becomes idempotent (outbox, timers, events):
     1. Look for the existing row: the common replay case, and cheap.
     2. Otherwise insert inside a SAVEPOINT. A unique constraint backs `identity`, so if a
        concurrent writer inserted the same row between steps 1 and 2, the insert fails

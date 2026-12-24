@@ -1,4 +1,4 @@
-"""Helpers for running ReCoup offline: a scripted fake model and small fixtures.
+"""Helpers for running Recoup offline: a scripted fake model and small fixtures.
 
 Used by the tests, and handy for local experiments without an API key.
 """

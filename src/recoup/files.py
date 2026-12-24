@@ -147,7 +147,7 @@ def _media_type_of(content: bytes) -> MediaType:
             return MediaType.TEXT
     except UnicodeDecodeError:
         pass
-    raise FileRejected("ReCoup can read images, PDFs and text files. Save this one as a PDF and attach that.")
+    raise FileRejected("Recoup can read images, PDFs and text files. Save this one as a PDF and attach that.")
 
 
 def _owned_by(owner_id: str):

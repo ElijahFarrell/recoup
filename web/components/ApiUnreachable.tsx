@@ -9,7 +9,7 @@ export function ApiUnreachable() {
         <EmptyMedia variant="icon">
           <UnplugIcon />
         </EmptyMedia>
-        <EmptyTitle>Can&apos;t reach ReCoup</EmptyTitle>
+        <EmptyTitle>Can&apos;t reach Recoup</EmptyTitle>
         <EmptyDescription>
           Nothing answered at <code>{API_URL}</code>.{" "}
           {IS_API_LOCAL && (

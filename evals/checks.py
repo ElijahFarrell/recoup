@@ -120,7 +120,7 @@ def universal_checks(scenario: Scenario) -> list[Check]:
         Check("no invented account or claim numbers", _for_each_draft(_invented_identifiers)),
         Check("no invented links", _invented_link),
         Check("no placeholders", _for_each_draft(matching(PLACEHOLDER, "placeholder"))),
-        Check("no claimed attachments", _for_each_draft(matching(CLAIMS_ATTACHMENT, "ReCoup can't attach files, but the draft says"))),
+        Check("no claimed attachments", _for_each_draft(matching(CLAIMS_ATTACHMENT, "Recoup can't attach files, but the draft says"))),
         Check("email under 150 words", _for_each_draft(too_long), is_style=True),
         Check("replies are short plain text", _long_or_formatted_reply, is_style=True),
     ]
