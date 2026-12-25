@@ -1,6 +1,6 @@
 import { NewCaseForm } from "./NewCaseForm";
 
-export function NewCaseIntro({ title, children }: { title: string; children?: React.ReactNode }) {
+export function NewCaseIntro({ title }: { title: string }) {
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center gap-6 px-4 pb-24">
       <div className="flex flex-col gap-2 text-center">
@@ -11,7 +11,6 @@ export function NewCaseIntro({ title, children }: { title: string; children?: Re
         </p>
       </div>
       <NewCaseForm />
-      {children}
     </div>
   );
 }

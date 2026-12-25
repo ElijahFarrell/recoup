@@ -6,6 +6,7 @@ import {
   ApprovalStatus,
   CaseStatus,
   type CaseType,
+  ConnectFrom,
   type ConnectorName,
   Decision,
   EventKind,
@@ -313,9 +314,9 @@ export const api = {
     request<{ live_view_url: string }>(`/cases/${caseId}/browser/view${stepId ? `?step_id=${stepId}` : ""}`, { method: "POST" }),
   forgetBrowserLogins: () => request<void>("/browser/logins", { method: "DELETE" }),
   listConnectors: () => request<Connectors>("/connectors"),
-  // With a case id, signing in comes back to that case instead of the connectors in Settings.
-  connect: ({ name, caseId }: { name: ConnectorName; caseId?: string }) =>
-    request<{ sign_in_url: string }>(`/connectors/${name}/connect${caseId ? `?case_id=${caseId}` : ""}`, { method: "POST" }),
+  // Signing in comes back to the case, if there is one, or else to the page it started from.
+  connect: ({ name, caseId, connectFrom = ConnectFrom.Settings }: { name: ConnectorName; caseId?: string; connectFrom?: ConnectFrom }) =>
+    request<{ sign_in_url: string }>(`/connectors/${name}/connect?${caseId ? `case_id=${caseId}` : `connect_from=${connectFrom}`}`, { method: "POST" }),
   disconnect: (name: ConnectorName) => request<void>(`/connectors/${name}`, { method: "DELETE" }),
   listPlaybooks: () => request<Playbook[]>("/playbooks"),
   savePlaybook: (caseType: CaseType, instructions: string) =>
@@ -326,6 +327,8 @@ export const api = {
   editFact: (factId: string, fact: FactFields) => request<Fact>(`/memory/${factId}`, { method: "PUT", body: JSON.stringify(fact) }),
   confirmFact: (factId: string) => request<Fact>(`/memory/${factId}/confirm`, { method: "POST" }),
   forgetFact: (factId: string) => request<void>(`/memory/${factId}`, { method: "DELETE" }),
+  // Looks for answers to the emails Recoup sent. New ones show up in their case.
+  checkReplies: () => request<{ new_replies: number }>("/replies/check", { method: "POST" }),
   listFindings: () => request<Finding[]>("/findings"),
   scanEmail: () => request<{ new_findings: number }>("/findings/scan", { method: "POST" }),
   decideFinding: (findingId: string, decision: FindingDecision) =>

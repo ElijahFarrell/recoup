@@ -8,9 +8,10 @@ import { formatMoney } from "@/lib/format";
 import { ApiUnreachable } from "./ApiUnreachable";
 import { ApprovalQueue } from "./ApprovalQueue";
 import { CaseList } from "./CaseList";
+import { ConnectGmailNotice } from "./ConnectGmailNotice";
 import { FactProposals } from "./FactProposals";
 import { Findings } from "./Findings";
-import { NewCaseIntro } from "./NewCaseIntro";
+import { GettingStarted } from "./GettingStarted";
 import { PageHeader } from "./PageHeader";
 import { StepList } from "./StepList";
 
@@ -29,12 +30,11 @@ export function HomeScreen() {
         ) : agents.loadError && agents.digests.length === 0 ? (
           <ApiUnreachable />
         ) : agents.digests.length === 0 ? (
-          <NewCaseIntro title="Open your first case">
-            <Findings />
-          </NewCaseIntro>
+          <GettingStarted />
         ) : (
           <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-8">
             <MoneyLine inDispute={agents.moneyInDispute} recovered={agents.moneyRecovered} openCount={agents.openDigests.length} />
+            {agents.openDigests.length > 0 && <ConnectGmailNotice />}
             <Findings />
             <FactProposals />
             <StepList steps={agents.pendingSteps} caseContexts={agents.caseContexts} />

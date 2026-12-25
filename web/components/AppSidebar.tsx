@@ -20,6 +20,7 @@ import {
 import { Kbd } from "@/components/ui/kbd";
 import { useCaseAgents } from "@/hooks/useCaseAgents";
 import { useHotkeys } from "@/hooks/useHotkeys";
+import { useReplyCheck } from "@/hooks/useReplyCheck";
 import type { CaseDigest } from "@/lib/caseDigest";
 import { AGENT_STATUS_LABELS, Hotkey } from "@/lib/constants";
 import { routes } from "@/lib/routes";
@@ -32,6 +33,7 @@ export function AppSidebar() {
   const pathname = usePathname();
   const { setOpenMobile } = useSidebar();
   const { openDigests, finishedDigests, pendingApprovals, pendingSteps } = useCaseAgents();
+  useReplyCheck({ hasOpenCases: openDigests.length > 0 });
   useHotkeys({ [Hotkey.NewCase]: () => router.push(routes.newCase) });
 
   const waitingCount = pendingApprovals.length + pendingSteps.length;

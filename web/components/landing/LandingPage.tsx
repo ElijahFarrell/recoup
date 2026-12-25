@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { signInUrl } from "@/lib/api";
 import { routes } from "@/lib/routes";
 import { CaseCalendar } from "./CaseCalendar";
@@ -84,7 +85,12 @@ export function LandingPage() {
       <section id="start" className={`${SECTION} bg-carbon text-white`}>
         <h2 className={HEADING}>What do they owe you?</h2>
         <StartForm />
-        <p className="mt-14 text-base text-carbon-pale">Receipts and dates on this page are examples.</p>
+        <footer className="mt-14 flex flex-wrap justify-between gap-x-7 gap-y-2 text-base text-carbon-pale">
+          <p>Receipts and dates on this page are examples.</p>
+          <Link href={routes.privacy} className="underline underline-offset-4">
+            Your privacy, medical bills included
+          </Link>
+        </footer>
       </section>
     </main>
   );

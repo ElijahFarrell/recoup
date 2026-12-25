@@ -11,6 +11,7 @@ export const queryKeys = {
   liveView: (caseId: string) => ["live-view", caseId] as const,
   slack: ["slack"] as const,
   findings: ["findings"] as const,
+  replyCheck: ["reply-check"] as const,
   case: (caseId: string) => ["case", caseId] as const,
   liveReply: (caseId: string) => ["live-reply", caseId] as const,
   caseEvents: (caseId: string) => ["case-events", caseId] as const,

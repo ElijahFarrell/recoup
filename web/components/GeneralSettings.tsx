@@ -1,6 +1,7 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { useAccount, useDeleteAccount, useSignOut } from "@/hooks/useAccount";
 import { useAllowance } from "@/hooks/useAllowance";
 import { useNewCaseMode } from "@/hooks/useNewCaseMode";
@@ -8,6 +9,7 @@ import { useSlack } from "@/hooks/useSlack";
 import { useTheme } from "@/hooks/useTheme";
 import { AGENT_MODE_LABELS, AgentMode, Theme, THEME_LABELS } from "@/lib/constants";
 import { formatRenewalDate } from "@/lib/format";
+import { routes } from "@/lib/routes";
 import { AccountAvatar } from "./AccountAvatar";
 import { AllowanceMeter } from "./AllowanceMeter";
 import { ChoiceGroup } from "./ChoiceGroup";
@@ -68,6 +70,11 @@ export function GeneralSettings() {
             <SlackButton isConnected={slack.connected} />
           </SettingRow>
         )}
+        <SettingRow title="Privacy" description="What Recoup keeps, who else handles it, and how to have it deleted.">
+          <Link href={routes.privacy} className={buttonVariants({ variant: "outline", size: "sm" })}>
+            Read
+          </Link>
+        </SettingRow>
         {account?.can_sign_out && (
           <SettingRow title="Delete account" description="Removes your cases, files, saved facts and connected accounts.">
             <ConfirmDeleteButton

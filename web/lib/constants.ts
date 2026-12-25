@@ -147,6 +147,13 @@ export const ConnectorName = {
 } as const;
 export type ConnectorName = ValueOf<typeof ConnectorName>;
 
+// The page someone chose to connect an account on. They come back to it.
+export const ConnectFrom = {
+  Home: "home",
+  Settings: "settings",
+} as const;
+export type ConnectFrom = ValueOf<typeof ConnectFrom>;
+
 export const ConnectorCategory = {
   Email: "email",
   FilesAndCalendar: "files_and_calendar",
