@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { type AgentTypingEvent, caseEventStreamUrl, type RecoupEvent } from "@/lib/api";
-import { ALL_EVENT_KINDS, ConnectionStatus, EventKind, LiveEventKind } from "@/lib/constants";
+import { ALL_EVENT_KINDS, ConnectionStatus, EventKind, LiveEventKind, MEMORY_TOOLS } from "@/lib/constants";
 import { appendNewEvents, EMPTY_EVENT_LOG, lastSeqOf } from "@/lib/eventLog";
 import { queryKeys } from "@/lib/queryKeys";
 import { caseEventsQueryOptions, RETRY_UNTIL_LOADED_MS } from "./caseEventsQuery";
@@ -41,6 +41,9 @@ export function useCaseEventStream(caseId: string): { events: RecoupEvent[]; con
       const event = JSON.parse(message.data) as RecoupEvent;
       queryClient.setQueryData<RecoupEvent[]>(eventsKey, (existing) => appendNewEvents(existing, [event]));
       if (event.kind === EventKind.AgentMessage) setLiveReply("");
+      if (event.kind === EventKind.ToolResult && MEMORY_TOOLS.has(event.payload.name)) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.memory });
+      }
       // Sorting renames the case and may open others. The mode can change in another window.
       if (event.kind === EventKind.CaseSorted || event.kind === EventKind.CaseModeChanged) {
         void queryClient.invalidateQueries({ queryKey: queryKeys.case(caseId) });

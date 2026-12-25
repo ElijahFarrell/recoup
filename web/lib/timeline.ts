@@ -5,7 +5,7 @@
 // The agent's tool calls inside one run collapse into a single "worked through N steps" entry,
 // written as plain sentences.
 
-import type { ActionRequest, AttachedFile, RecoupEvent } from "./api";
+import type { ActionRequest, AttachedFile, RecoupEvent, WordsFromMemory } from "./api";
 import {
   AGENT_MODE_LABELS,
   AGENT_WORK_LABELS,
@@ -45,7 +45,7 @@ export type AgentWorkEntry = Entry<
 
 type DraftEntry = Entry<
   typeof TimelineEntryKind.DraftReady,
-  { approvalId: string; actionRequests: ActionRequest[]; isPending: boolean }
+  { approvalId: string; actionRequests: ActionRequest[]; fromMemory: WordsFromMemory[]; isPending: boolean }
 >;
 
 type DecisionEntry = Entry<
@@ -165,6 +165,7 @@ export function buildTimeline(events: RecoupEvent[]): TimelineEntry[] {
           at,
           approvalId: event.payload.approval_id,
           actionRequests: event.payload.action_requests,
+          fromMemory: event.payload.from_memory ?? [],
           isPending: true,
         };
         draftsByApprovalId.set(draft.approvalId, draft);
@@ -282,6 +283,8 @@ function describeToolCall(toolCallId: string, name: string, args: Record<string,
     case AgentTool.WriteFile:
     case AgentTool.EditFile:
       return step(`${label} ${fileNameOf(args.file_path)}`);
+    case AgentTool.RememberFact:
+      return step(`${label} ${String(args.fact ?? "")}`);
     case AgentTool.OpenPage:
       return step(`${label} ${siteOf(args.url)}`);
     case AgentTool.Grep:

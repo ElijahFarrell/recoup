@@ -23,6 +23,7 @@ import { ApiUnreachable } from "./ApiUnreachable";
 import { ApprovalQueue } from "./ApprovalQueue";
 import { BrowserPanel } from "./BrowserPanel";
 import { Composer } from "./Composer";
+import { FactProposals } from "./FactProposals";
 import { LiveReply } from "./LiveReply";
 import { NextStep } from "./NextStep";
 import { PageHeader } from "./PageHeader";
@@ -77,6 +78,7 @@ export function CaseScreen({ caseId }: { caseId: string }) {
                     <Timeline entries={digest.timeline} now={now} />
                     <LiveReply caseId={caseId} />
                     <StepList steps={digest.pendingSteps} onShowBrowser={browserPanel.show} />
+                    <FactProposals caseId={caseId} />
                     <ApprovalQueue pendingApprovals={digest.pendingApprovals} approvalOutcomes={digest.approvalOutcomes} now={now} />
                   </MessageScrollerContent>
                 </MessageScrollerViewport>

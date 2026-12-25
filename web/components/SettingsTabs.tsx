@@ -1,24 +1,27 @@
 "use client";
 
-import { BookOpenIcon, type LucideIcon, PlugIcon, SettingsIcon } from "lucide-react";
+import { BookOpenIcon, BrainIcon, type LucideIcon, PlugIcon, SettingsIcon } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useSettingsSection } from "@/hooks/useSettingsSection";
 import { SETTINGS_SECTION_LABELS, SettingsSection } from "@/lib/constants";
 import { ConnectorCatalog } from "./ConnectorCatalog";
 import { GeneralSettings } from "./GeneralSettings";
+import { MemorySettings } from "./MemorySettings";
 import { PlaybookSettings } from "./PlaybookSettings";
 
 const SECTION_ICONS: Record<SettingsSection, LucideIcon> = {
   [SettingsSection.General]: SettingsIcon,
   [SettingsSection.Connectors]: PlugIcon,
   [SettingsSection.Playbooks]: BookOpenIcon,
+  [SettingsSection.Memory]: BrainIcon,
 };
 
 const SECTION_PANELS: Record<SettingsSection, React.ComponentType> = {
   [SettingsSection.General]: GeneralSettings,
   [SettingsSection.Connectors]: ConnectorCatalog,
   [SettingsSection.Playbooks]: PlaybookSettings,
+  [SettingsSection.Memory]: MemorySettings,
 };
 
 export function SettingsTabs() {
@@ -34,13 +37,13 @@ export function SettingsTabs() {
     >
       <TabsList
         aria-label="Settings"
-        className="shrink-0 justify-start gap-0.5 rounded-none bg-transparent p-3 group-data-horizontal/tabs:h-auto group-data-vertical/tabs:h-full group-data-vertical/tabs:w-48 group-data-vertical/tabs:border-r"
+        className="max-w-full shrink-0 justify-start overflow-x-auto gap-0.5 rounded-none bg-transparent p-3 group-data-horizontal/tabs:h-auto group-data-vertical/tabs:h-full group-data-vertical/tabs:w-48 group-data-vertical/tabs:border-r"
       >
         {Object.values(SettingsSection).map((section) => {
           const Icon = SECTION_ICONS[section];
           return (
             <TabsTrigger key={section} value={section} className="h-8 flex-none px-2 data-active:bg-muted data-active:shadow-none!">
-              <Icon />
+              <Icon className="max-sm:hidden" />
               {SETTINGS_SECTION_LABELS[section]}
             </TabsTrigger>
           );

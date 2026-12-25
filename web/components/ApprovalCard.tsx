@@ -80,7 +80,7 @@ export function ApprovalCard({
       <CardContent className="flex flex-col gap-3">
         {caseContext && <p className="text-sm">{question}</p>}
         {approval.actionRequests.map((action, index) => (
-          <EmailDraft key={index} action={action} />
+          <EmailDraft key={index} action={action} fromMemory={approval.fromMemory} />
         ))}
         {isEmail && <SendingNotice />}
         {isButton && <ShowBrowserButton caseId={approval.caseId} isOnHome={caseContext !== undefined} onShow={onShowBrowser} />}

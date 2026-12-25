@@ -5,6 +5,7 @@ export const queryKeys = {
   cases: ["cases"] as const,
   connectors: ["connectors"] as const,
   playbooks: ["playbooks"] as const,
+  memory: ["memory"] as const,
   browser: ["browser"] as const,
   liveView: (caseId: string) => ["live-view", caseId] as const,
   findings: ["findings"] as const,

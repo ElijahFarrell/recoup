@@ -52,8 +52,9 @@ from .inbox import DailyLimitReached, enqueue_input
 from .live_reply import live_reply_event, load_live_reply
 from .login import Login
 from .login_api import CurrentUserId, add_login
+from .memory import MAX_FACT_CHARS, FactRefused, add_fact, confirm_fact, edit_fact, fact_to_dict, facts_of
 from .messages import receive_message
-from .models import Approval, Case, Finding
+from .models import Approval, Case, Finding, RememberedFact
 from .orchestrator import Orchestrator
 from .people import cases_seen_by, personal_workspace_id
 from .playbooks import MAX_PLAYBOOK_CHARS, playbooks_of, reset_playbook, save_playbook
@@ -109,6 +110,11 @@ class DecideFindingRequest(BaseModel):
 
 class SavePlaybookRequest(BaseModel):
     instructions: str = Field(min_length=1, max_length=MAX_PLAYBOOK_CHARS, description="Markdown. Replaces the whole text.")
+
+
+class FactRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=MAX_FACT_CHARS)
+    can_change: bool = Field(description="Whether it may stop being true one day, like an insurer or an address.")
 
 
 class InboundEmailRequest(BaseModel):
@@ -447,6 +453,50 @@ def create_app(
     def use_default_playbook(user_id: CurrentUserId, case_type: PlaybookType, database: DatabaseDependency) -> dict[str, Any]:
         with database.transaction() as session:
             return asdict(reset_playbook(session, personal_workspace_id(user_id), case_type))
+
+    # ---------- what Recoup remembers ----------
+
+    @app.exception_handler(FactRefused)
+    def fact_refused(_request: Request, error: FactRefused) -> JSONResponse:
+        return JSONResponse({"detail": str(error)}, status_code=409)
+
+    def load_fact(session, user_id: str, fact_id: str) -> RememberedFact:
+        fact = session.get(RememberedFact, fact_id, with_for_update=True)
+        if fact is None or fact.workspace_id != personal_workspace_id(user_id):
+            raise HTTPException(404, f"no fact {fact_id}")
+        return fact
+
+    @app.get("/memory")
+    def list_facts(user_id: CurrentUserId, database: DatabaseDependency) -> list[dict[str, Any]]:
+        with database.transaction() as session:
+            return [fact_to_dict(fact) for fact in facts_of(session, personal_workspace_id(user_id))]
+
+    @app.post("/memory", status_code=201)
+    def create_fact(user_id: CurrentUserId, body: FactRequest, database: DatabaseDependency) -> dict[str, Any]:
+        with database.transaction() as session:
+            fact = add_fact(session, personal_workspace_id(user_id), body.text, body.can_change)
+            session.flush()
+            return fact_to_dict(fact)
+
+    @app.put("/memory/{fact_id}")
+    def change_fact(user_id: CurrentUserId, fact_id: str, body: FactRequest, database: DatabaseDependency) -> dict[str, Any]:
+        """New words make a new fact, and the old one is kept with an end date."""
+        with database.transaction() as session:
+            fact = edit_fact(session, load_fact(session, user_id, fact_id), body.text, body.can_change)
+            session.flush()
+            return fact_to_dict(fact)
+
+    @app.post("/memory/{fact_id}/confirm")
+    def say_fact_is_true(user_id: CurrentUserId, fact_id: str, database: DatabaseDependency) -> dict[str, Any]:
+        with database.transaction() as session:
+            fact = load_fact(session, user_id, fact_id)
+            confirm_fact(session, fact)
+            return fact_to_dict(fact)
+
+    @app.delete("/memory/{fact_id}", status_code=204)
+    def forget_fact(user_id: CurrentUserId, fact_id: str, database: DatabaseDependency) -> None:
+        with database.transaction() as session:
+            session.delete(load_fact(session, user_id, fact_id))
 
     # ---------- what the email scan found ----------
 

@@ -1,12 +1,12 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useAccount, useSignOut } from "@/hooks/useAccount";
 import { useNewCaseMode } from "@/hooks/useNewCaseMode";
 import { useTheme } from "@/hooks/useTheme";
 import { AGENT_MODE_LABELS, AgentMode, Theme, THEME_LABELS } from "@/lib/constants";
 import { AccountAvatar } from "./AccountAvatar";
+import { ChoiceGroup } from "./ChoiceGroup";
 
 // Full access is left out: you give it to one case at a time.
 const DEFAULT_MODES = [AgentMode.Ask, AgentMode.Auto];
@@ -62,34 +62,5 @@ function SettingRow({ title, description, children }: SettingRowProps) {
       </div>
       {children}
     </div>
-  );
-}
-
-type ChoiceGroupProps<Choice extends string> = {
-  label: string;
-  choices: Choice[];
-  names: Record<Choice, string>;
-  picked: Choice;
-  onPick: (choice: Choice) => void;
-};
-
-function ChoiceGroup<Choice extends string>({ label, choices, names, picked, onPick }: ChoiceGroupProps<Choice>) {
-  return (
-    <ToggleGroup
-      aria-label={label}
-      variant="outline"
-      size="sm"
-      spacing={0}
-      className="shrink-0"
-      value={[picked]}
-      // Pressing the choice that's already on leaves nothing picked, which changes nothing.
-      onValueChange={([choice]) => choice && onPick(choice as Choice)}
-    >
-      {choices.map((choice) => (
-        <ToggleGroupItem key={choice} value={choice} className="px-3">
-          {names[choice]}
-        </ToggleGroupItem>
-      ))}
-    </ToggleGroup>
   );
 }

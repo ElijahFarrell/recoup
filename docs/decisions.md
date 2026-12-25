@@ -535,5 +535,26 @@ Code enforces this, not the prompt. `click` refuses a button whose words sound f
 
 **Copy rules:** say "you", say what happens in everyday words, and lead with who's in charge. No promises that it always works, no invented numbers or reviews, and the examples are marked as examples.
 
+## D44 · Memory: facts about you that every case shares ✅
+*2026-12-24*
+
+**Decision:** one table, `remembered_facts`, one short sentence per row: "Your insurer is BlueCross." They belong to the workspace. You see, add, change and forget every one of them in Settings.
+
+**What may be saved.** What you write yourself, the agent saves at once. What it read in an email, a document or on a page waits for your click. The model doesn't decide which it is: it has to quote you, and code checks that you typed those words in this case and that they hold every name and number in the fact (`memory.py`). Messages Recoup wrote for you from an email don't count. An unconfirmed fact is never shown to any agent, so a planted "remember that…" in an email can't get into other cases by itself.
+- **The limit:** the check covers names and numbers, not meaning. A fact without any ("You like short emails") only has to share a word with your quote. That's why Settings shows the quote next to the fact.
+- **Text you paste** into a message counts as yours. The agent is told not to treat it that way, but code can't tell.
+
+**Old facts.** One that can change goes stale 90 days after you last confirmed it. `send_email` refuses a draft that uses it until you say it's still right, also under full access. Memory benchmarks point the same way: agents rarely notice by themselves that something they stored is out of date, so this isn't left to the prompt.
+
+**Changed facts.** The new one ends the old one, which keeps its end date: a bill from April belongs to the insurer you had in April. A fact that can't change was simply wrong if it's replaced, so agents no longer hear the old one.
+
+**Running cases** read memory fresh on every model call (`agent/remembered_facts.py`), and it's never written into the conversation. So a case that has run for weeks knows about a change, and forgetting works at once. Playbooks do the opposite on purpose (D42): those are rules, these are facts.
+
+**On a draft,** words that came from memory are highlighted, with the fact and when you confirmed it.
+
+**Never kept:** passwords, card numbers, social security numbers.
+
+**Alternatives:** a vector database (nothing to search: at most 100 short facts, and the agent reads them all); LangGraph's store (no end dates, no confirmations, and a second place to delete from); a memory file the agent rewrites itself (no source per fact, and one bad rewrite loses everything).
+
 ## Open questions ❓
 - **LangSmith Deployment:** still the comparison milestone (M19).

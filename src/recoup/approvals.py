@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from .constants import (
     DECISION_TO_APPROVAL_STATUS,
+    REJECTED_WITHOUT_A_NOTE,
     ApprovalStatus,
     Decision,
     EventKind,
@@ -22,6 +23,7 @@ from .constants import (
 from .db import utc_now
 from .events import append_event
 from .inbox import enqueue_input
+from .memory import words_from_memory
 from .models import Approval
 
 
@@ -45,7 +47,12 @@ def record_interrupt(session: Session, case_id: str, interrupt_id: str, tool_app
         session,
         case_id,
         EventKind.APPROVAL_REQUESTED,
-        {"approval_id": approval.id, "action_requests": approval.action_requests},
+        {
+            "approval_id": approval.id,
+            "action_requests": approval.action_requests,
+            # Which words come from memory, so the user can check them before they approve.
+            "from_memory": words_from_memory(session, case_id, tool_approval["args"]),
+        },
     )
     return approval
 
@@ -76,7 +83,7 @@ def decide(
     """
     hitl_decision: dict[str, Any] = {"type": decision}
     if decision == Decision.REJECT:
-        hitl_decision["message"] = message or "The user rejected this action. Do not retry it; ask what to change."
+        hitl_decision["message"] = message or REJECTED_WITHOUT_A_NOTE
     won_the_race = session.execute(
         update(Approval)
         .where(Approval.id == approval_id, Approval.status == ApprovalStatus.PENDING)

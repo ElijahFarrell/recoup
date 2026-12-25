@@ -23,23 +23,23 @@ const QUESTIONS = [
   },
 ];
 
-const SECTION = "px-5 py-16 sm:px-[5vw] sm:py-24";
+const SECTION = "scroll-mt-16 px-5 py-16 sm:px-[5vw] sm:py-24";
 const HEADING = "poster-type text-[clamp(2.6rem,5.4vw,5.25rem)] leading-[0.94]";
 
 export function LandingPage() {
   return (
     <main className="bg-receipt font-poster text-lg text-ink scheme-light">
+      <nav className="sticky top-0 z-20 flex h-16 items-center gap-7 bg-carbon px-5 font-medium text-white sm:px-[5vw]">
+        <span className="mr-auto text-2xl font-extrabold">Recoup</span>
+        <a href="#how" className="max-md:hidden">
+          How it works
+        </a>
+        <a href="#control" className="max-md:hidden">
+          You&apos;re in charge
+        </a>
+        <a href={signInUrl(routes.home)}>Sign in</a>
+      </nav>
       <div className="torn-edge relative bg-carbon pb-18 text-white">
-        <nav className="flex items-center gap-7 px-5 py-6 font-medium sm:px-[5vw]">
-          <span className="mr-auto text-2xl font-extrabold">Recoup</span>
-          <a href="#how" className="max-md:hidden">
-            How it works
-          </a>
-          <a href="#control" className="max-md:hidden">
-            You&apos;re in charge
-          </a>
-          <a href={signInUrl(routes.home)}>Sign in</a>
-        </nav>
         <ReceiptDemo>
           <h1 className="poster-type mt-3 text-[clamp(3.3rem,7.6vw,7.6rem)] leading-[0.9] lg:mt-[6vh]">Get your money back. We&apos;ll do the chasing.</h1>
           <p className="my-7 max-w-[46ch] text-xl text-pretty text-carbon-pale">

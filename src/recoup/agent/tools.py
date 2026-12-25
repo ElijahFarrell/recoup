@@ -22,6 +22,7 @@ from ..cases import set_case_status
 from ..constants import AgentMode, ApprovalStatus, CaseStatus, ConnectorName, TimerKind, TimerStatus
 from ..db import Database, utc_now
 from ..leases import Claim, assert_lease_held
+from ..memory import FactRefused, confirm_from_case, remember_from_case, stale_facts_used
 from ..models import Approval, Case, OutboxMessage, Timer
 from ..outbox import idempotency_key_for, queue_email
 from ..steps import suggest_step
@@ -47,12 +48,17 @@ def _tool_call_id(runtime: ToolRuntime[RecoupContext]) -> str:
     return runtime.tool_call_id
 
 
-def find_draft_problem(to_address: str, subject: str, body: str) -> str | None:
+def find_draft_problem(context: RecoupContext, to_address: str, subject: str, body: str) -> str | None:
     """Why a draft can't be sent as it is, or None. Such a draft isn't worth the user's time."""
     if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", to_address):
         return f"{to_address!r} isn't an email address. Ask the user for the real one."
     if placeholder := re.search(r"\[[^\]]+\]", f"{subject}\n{body}"):
         return f"it still has the placeholder {placeholder.group()}. Fill it in, or leave that part out."
+    with context.database.transaction() as session:
+        stale = stale_facts_used(session, context.case_id, {"to_address": to_address, "subject": subject, "body": body})
+    if stale:
+        facts = "; ".join(f"{fact.id}: {fact.text}" for fact in stale)
+        return f"it uses something the user hasn't confirmed for a while ({facts}). Ask them if it's still true, then call confirm_fact."
     return None
 
 
@@ -61,13 +67,13 @@ def _is_next_to_a_waiting_email(runtime: ToolRuntime[RecoupContext]) -> bool:
     if runtime.context.mode == AgentMode.FULL_ACCESS:
         return False
     latest = next(message for message in reversed(runtime.state["messages"]) if isinstance(message, AIMessage))
-    return any(call["name"] == send_email.name and is_ready_to_send(call["args"]) for call in latest.tool_calls)
+    return any(call["name"] == send_email.name and is_ready_to_send(runtime.context, call["args"]) for call in latest.tool_calls)
 
 
-def is_ready_to_send(email: dict[str, Any]) -> bool:
+def is_ready_to_send(context: RecoupContext, email: dict[str, Any]) -> bool:
     """Whether send_email would take this draft. These are the model's raw arguments, before
     anything has checked them, so any could be missing or not text."""
-    return find_draft_problem(*(str(email.get(name, "")) for name in ("to_address", "subject", "body"))) is None
+    return find_draft_problem(context, *(str(email.get(name, "")) for name in ("to_address", "subject", "body"))) is None
 
 
 @tool
@@ -81,7 +87,7 @@ def send_email(to_address: str, subject: str, body: str, runtime: ToolRuntime[Re
         subject: Subject line. Include the account or claim number when there is one.
         body: Plain-text body, written in the user's voice and signed with their name.
     """
-    if problem := find_draft_problem(to_address, subject, body):
+    if problem := find_draft_problem(runtime.context, to_address, subject, body):
         return f"Not sent, and the user didn't see it: {problem}"
     context = runtime.context
     with context.database.transaction() as session:
@@ -192,4 +198,52 @@ def get_case_overview(runtime: ToolRuntime[RecoupContext]) -> str:
     return json.dumps(overview, indent=2)
 
 
-CASE_TOOLS = [send_email, ask_user_to_do, schedule_follow_up, update_case_status, get_case_overview]
+@tool
+def remember_fact(fact: str, can_change: bool, runtime: ToolRuntime[RecoupContext], user_quote: str = "", replaces_fact_id: str = "") -> str:
+    """Remember something lasting about the user, for all their cases. If it's only in an email, a
+    document or on a page, the user is asked first and nothing is saved until they say yes.
+
+    Args:
+        fact: One short sentence to the user, e.g. "Your insurer is BlueCross." Keep their own
+            words for names and numbers.
+        can_change: True if it may stop being true one day: an insurer, an address, a card. False for
+            the rest, like how they sign or an old account number.
+        user_quote: Where the user wrote this themself, copied exactly from their message. Leave it
+            empty if they didn't, or if they only pasted or attached it.
+        replaces_fact_id: The id of the remembered fact this takes the place of, if any.
+    """
+    context = runtime.context
+    try:
+        with context.database.transaction() as session:
+            assert_lease_held(session, context.claim)
+            saved = remember_from_case(
+                session, context.case_id, fact, can_change=can_change, quote=user_quote, replaces_id=replaces_fact_id or None,
+                idempotency_key=idempotency_key_for(context.case_id, _tool_call_id(runtime)),
+            )
+    except FactRefused as refusal:
+        return f"Not saved. {refusal}"
+    if saved.confirmed_at is None:
+        return "Not saved yet: the user didn't write that themself, so they see a card asking whether to remember it. Don't ask them again."
+    return "Saved. Their other cases know it too."
+
+
+@tool
+def confirm_fact(fact_id: str, user_quote: str, runtime: ToolRuntime[RecoupContext]) -> str:
+    """Record that the user just told you a remembered fact is still true. If it has changed, use
+    remember_fact with replaces_fact_id instead.
+
+    Args:
+        fact_id: The fact's id.
+        user_quote: Their answer, copied exactly from their message.
+    """
+    context = runtime.context
+    try:
+        with context.database.transaction() as session:
+            assert_lease_held(session, context.claim)
+            confirm_from_case(session, context.case_id, fact_id, user_quote)
+    except FactRefused as refusal:
+        return f"Not confirmed. {refusal}"
+    return "Confirmed as of today."
+
+
+CASE_TOOLS = [send_email, ask_user_to_do, schedule_follow_up, update_case_status, get_case_overview, remember_fact, confirm_fact]

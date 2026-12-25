@@ -88,8 +88,24 @@ export const SettingsSection = {
   General: "general",
   Connectors: "connectors",
   Playbooks: "playbooks",
+  Memory: "memory",
 } as const;
 export type SettingsSection = ValueOf<typeof SettingsSection>;
+
+// Where a remembered fact came from.
+export const FactSource = {
+  Settings: "settings",
+  SaidInCase: "said_in_case",
+  Outside: "outside",
+} as const;
+export type FactSource = ValueOf<typeof FactSource>;
+
+// Whether a fact can stop being true. If it can, Recoup asks again after a while.
+export const FactKind = {
+  CanChange: "can_change",
+  StaysTheSame: "stays_the_same",
+} as const;
+export type FactKind = ValueOf<typeof FactKind>;
 
 export const Theme = {
   System: "system",
@@ -192,6 +208,8 @@ export const AgentTool = {
   HandOverBrowser: "hand_over_browser",
   ScheduleFollowUp: "schedule_follow_up",
   UpdateCaseStatus: "update_case_status",
+  RememberFact: "remember_fact",
+  ConfirmFact: "confirm_fact",
   GetCaseOverview: "get_case_overview",
   SearchMailbox: "search_mailbox",
   ReadEmailThread: "read_email_thread",
@@ -224,6 +242,9 @@ export const TOOLS_WITH_OWN_ENTRY: ReadonlySet<string> = new Set([
   AgentTool.PressFinalButton,
   AgentTool.HandOverBrowser,
 ]);
+
+// They change what Recoup remembers.
+export const MEMORY_TOOLS: ReadonlySet<string> = new Set([AgentTool.RememberFact, AgentTool.ConfirmFact]);
 
 export const BROWSER_TOOLS: ReadonlySet<string> = new Set([
   AgentTool.OpenPage,
@@ -382,6 +403,17 @@ export const SETTINGS_SECTION_LABELS: Record<SettingsSection, string> = {
   [SettingsSection.General]: "General",
   [SettingsSection.Connectors]: "Connectors",
   [SettingsSection.Playbooks]: "Playbooks",
+  [SettingsSection.Memory]: "Memory",
+};
+
+export const FACT_KIND_LABELS: Record<FactKind, string> = {
+  [FactKind.CanChange]: "Can change",
+  [FactKind.StaysTheSame]: "Stays the same",
+};
+
+export const FACT_KIND_DESCRIPTIONS: Record<FactKind, string> = {
+  [FactKind.CanChange]: "Like an insurer or an address. After 90 days, your agents check with you before using it.",
+  [FactKind.StaysTheSame]: "Like how you sign your emails. Your agents won't ask about it again.",
 };
 
 export const THEME_LABELS: Record<Theme, string> = {
@@ -392,6 +424,9 @@ export const THEME_LABELS: Record<Theme, string> = {
 
 // The API's MAX_PLAYBOOK_CHARS.
 export const MAX_PLAYBOOK_CHARS = 20_000;
+
+// The API's MAX_FACT_CHARS.
+export const MAX_FACT_CHARS = 200;
 
 export const STEP_OUTCOME_LABELS: Record<StepOutcome, string> = {
   [StepOutcome.Done]: "Done",
@@ -491,6 +526,8 @@ export const TOOL_STEP_LABELS: Record<AgentTool, string> = {
   [AgentTool.HandOverBrowser]: "Handed you the browser",
   [AgentTool.ScheduleFollowUp]: "Scheduled a follow-up",
   [AgentTool.UpdateCaseStatus]: "Updated the case status",
+  [AgentTool.RememberFact]: "Noted for your other cases:",
+  [AgentTool.ConfirmFact]: "Checked that something it remembers is still true",
   [AgentTool.GetCaseOverview]: "Reviewed the case",
   [AgentTool.SearchMailbox]: "Searched your Gmail for",
   [AgentTool.ReadEmailThread]: "Read an email thread in your Gmail",

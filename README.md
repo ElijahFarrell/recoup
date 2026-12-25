@@ -33,6 +33,7 @@ Built on [Deep Agents](https://github.com/langchain-ai/deepagents) and LangGraph
 - **Everything goes through the inbox.** A web message, a CLI approval, an inbound email or a timer firing all become an inbox row for their case. Workers process each case's inputs in order, and one worker at a time per case.
 - **Nothing waits in memory.** Between runs a case is just rows. A run that parks on an approval is a checkpoint plus an `approvals` row; it might be resumed days later by a different worker.
 - **The agent never sends anything itself.** `send_email` only queues an outbox row, keyed by the tool call id, after you approve (or straight away, on a case you gave full access). The relay sends it.
+- **It remembers you, not just the case.** Lasting facts (your insurer, an account number) are shared by all your cases. The agent saves only what you wrote yourself; anything it read elsewhere needs your yes, and old facts are checked with you before they go in an email.
 - **The event log is the product's spine.** Every interface streams it over SSE, using `seq` as the event id, and it's the case's audit trail.
 
 See [docs/architecture.html](docs/architecture.html) for the full sketch, including what happens when a worker crashes. See [docs/decisions.md](docs/decisions.md) for why each piece is what it is.

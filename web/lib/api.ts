@@ -16,6 +16,7 @@ import {
   type MediaType,
   type StepOutcome,
   type AgentTool,
+  type FactSource,
 } from "./constants";
 import { API_URL } from "./config";
 
@@ -54,6 +55,28 @@ export type Playbook = {
   // Ours has changed since you did.
   has_newer_default: boolean;
 };
+
+// Something Recoup remembers about you. `confirmed_at` is null while it waits for your yes, and
+// `ended_at` is set once another fact took its place.
+export type Fact = {
+  id: string;
+  text: string;
+  can_change: boolean;
+  source: FactSource;
+  case_id: string | null;
+  // Your own words, when you said it in a case.
+  quote: string | null;
+  replaces_id: string | null;
+  needs_confirming: boolean;
+  confirmed_at: string | null;
+  ended_at: string | null;
+  created_at: string;
+};
+
+export type FactFields = { text: string; can_change: boolean };
+
+// Which words of a draft come from a remembered fact, lowercased.
+export type WordsFromMemory = { fact_id: string; words: string[] };
 
 // `available` is false when the server has no Composio key: nothing can be connected, and
 // approved emails are only recorded.
@@ -117,7 +140,8 @@ type EventPayloads = {
   [EventKind.AgentMessage]: { text: string };
   [EventKind.ToolCalled]: { name: string; args: Record<string, unknown>; tool_call_id: string };
   [EventKind.ToolResult]: { name: string; tool_call_id: string; content: string };
-  [EventKind.ApprovalRequested]: { approval_id: string; action_requests: ActionRequest[] };
+  // `from_memory` is missing on drafts from before there was memory.
+  [EventKind.ApprovalRequested]: { approval_id: string; action_requests: ActionRequest[]; from_memory?: WordsFromMemory[] };
   [EventKind.ApprovalDecided]: { approval_id: string; decision: Decision; via: InputSource };
   [EventKind.ApprovalReplaced]: { approval_id: string };
   [EventKind.StepSuggested]: {
@@ -279,6 +303,11 @@ export const api = {
   savePlaybook: (caseType: CaseType, instructions: string) =>
     request<Playbook>(`/playbooks/${caseType}`, { method: "PUT", body: JSON.stringify({ instructions }) }),
   resetPlaybook: (caseType: CaseType) => request<Playbook>(`/playbooks/${caseType}`, { method: "DELETE" }),
+  listFacts: () => request<Fact[]>("/memory"),
+  addFact: (fact: FactFields) => request<Fact>("/memory", { method: "POST", body: JSON.stringify(fact) }),
+  editFact: (factId: string, fact: FactFields) => request<Fact>(`/memory/${factId}`, { method: "PUT", body: JSON.stringify(fact) }),
+  confirmFact: (factId: string) => request<Fact>(`/memory/${factId}/confirm`, { method: "POST" }),
+  forgetFact: (factId: string) => request<void>(`/memory/${factId}`, { method: "DELETE" }),
   listFindings: () => request<Finding[]>("/findings"),
   scanEmail: () => request<{ new_findings: number }>("/findings/scan", { method: "POST" }),
   decideFinding: (findingId: string, decision: FindingDecision) =>

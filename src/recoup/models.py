@@ -15,6 +15,7 @@ from .constants import (
     ApprovalStatus,
     CaseStatus,
     CaseType,
+    FactSource,
     FindingStatus,
     InboxStatus,
     InputSource,
@@ -242,6 +243,34 @@ class Finding(Base):
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
 
     __table_args__ = (UniqueConstraint("owner_id", "merchant_key", name="uq_findings_owner_merchant"),)
+
+
+class RememberedFact(Base):
+    """Something about the user that every case should know (see memory.py)."""
+
+    __tablename__ = "remembered_facts"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=lambda: new_id("fact"))
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    text: Mapped[str] = mapped_column(String(200))
+    # Whether it can stop being true, like an insurer or an address. Then it needs confirming again.
+    can_change: Mapped[bool]
+    # settings · said_in_case · outside
+    source: Mapped[str] = mapped_column(String(16), default=FactSource.SETTINGS)
+    # The case it came up in, and the user's own words there.
+    case_id: Mapped[str | None] = mapped_column(ForeignKey("cases.id"), default=None)
+    quote: Mapped[str | None] = mapped_column(Text, default=None)
+    # The fact this one takes the place of.
+    replaces_id: Mapped[str | None] = mapped_column(ForeignKey("remembered_facts.id", ondelete="SET NULL"), default=None)
+    # When the user last said it's true. Until they have, no agent sees it.
+    confirmed_at: Mapped[datetime | None] = mapped_column(default=None)
+    # When another fact took its place.
+    ended_at: Mapped[datetime | None] = mapped_column(default=None)
+    # Same key, same fact, however many times the step replays.
+    idempotency_key: Mapped[str | None] = mapped_column(String(128), default=None)
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+    __table_args__ = (UniqueConstraint("idempotency_key", name="uq_remembered_facts_idempotency_key"),)
 
 
 class UploadedFile(Base):

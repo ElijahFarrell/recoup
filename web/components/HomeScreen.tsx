@@ -8,6 +8,7 @@ import { formatMoney } from "@/lib/format";
 import { ApiUnreachable } from "./ApiUnreachable";
 import { ApprovalQueue } from "./ApprovalQueue";
 import { CaseList } from "./CaseList";
+import { FactProposals } from "./FactProposals";
 import { Findings } from "./Findings";
 import { NewCaseIntro } from "./NewCaseIntro";
 import { PageHeader } from "./PageHeader";
@@ -35,6 +36,7 @@ export function HomeScreen() {
           <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-8">
             <MoneyLine inDispute={agents.moneyInDispute} recovered={agents.moneyRecovered} openCount={agents.openDigests.length} />
             <Findings />
+            <FactProposals />
             <StepList steps={agents.pendingSteps} caseContexts={agents.caseContexts} />
             <ApprovalQueue
               pendingApprovals={agents.pendingApprovals}

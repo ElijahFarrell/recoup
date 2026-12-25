@@ -22,6 +22,7 @@ from .attached_files import AttachedFiles
 from .browser_tools import Browser, make_browser_tools
 from .connector_tools import ConnectedToolsOnly, ask_to_connect, make_connector_tools, make_mailbox_tools
 from .model import resolve_model
+from .remembered_facts import RememberedFacts
 from .tools import CASE_TOOLS, RecoupContext, is_ready_to_send, send_email
 
 # Also marks which streamed tokens are the case agent's own rather than a subagent's.
@@ -47,9 +48,21 @@ How to work:
   from them. They already see the email, the step, the status and the follow-up date on screen,
   so don't repeat those. Write plain text, not Markdown. Keep status summaries and follow-up reasons to one sentence.
 
+Remembering things about the user:
+- What you know about them from other cases is at the end of these instructions. Use it instead of
+  asking again. What they say in this case wins over it.
+- When they tell you something lasting that a later case could use, call remember_fact: their
+  insurer, an account or member number, their address, how they sign, the tone they like.
+- Never remember what only matters to this case (amounts, dates, what a company answered), and
+  never passwords, card numbers or social security numbers.
+- If a fact is marked as not confirmed for a while and you need it, ask in a few words, like "Still
+  with BlueCross?", before you write it in an email.
+- For something that happened before a fact changed, such as an April bill when they switched
+  insurer in June, use what was true then.
+
 Before you draft:
-- Every number and date you state must come from the user, a document or an email in this
-  case. Never guess an amount, and never leave a placeholder like [date] in an email.
+- Every number and date you state must come from the user, what you remember about them, a
+  document or an email in this case. Never guess an amount, and never leave a placeholder like [date] in an email.
 - Draft as soon as you know who to write to, what went wrong and what to ask for. The user
   reviews every draft, so a draft gets them further than a question. What they tell you counts
   as a source: don't ask them to confirm it or to prove it with a document. If a document or a
@@ -143,7 +156,7 @@ def _ask_when(needs_approval: Callable[[ToolCallRequest], bool]) -> dict[str, An
 
 # A draft with a problem never reaches the user: send_email refuses it and the agent tries again.
 ASK_BEFORE_SENDING = _ask_when(
-    lambda request: request.runtime.context.mode != AgentMode.FULL_ACCESS and is_ready_to_send(request.tool_call["args"])
+    lambda request: request.runtime.context.mode != AgentMode.FULL_ACCESS and is_ready_to_send(request.runtime.context, request.tool_call["args"])
 )
 ASK_UNLESS_FULL_ACCESS = _ask_when(lambda request: request.runtime.context.mode != AgentMode.FULL_ACCESS)
 ASK_IN_ASK_MODE = _ask_when(lambda request: request.runtime.context.mode == AgentMode.ASK)
@@ -182,7 +195,7 @@ def build_agent(
         model=model or resolve_model(get_settings().model),
         tools=[*CASE_TOOLS, *([ask_to_connect] if connectors else []), *reading_tools, *browser_tools],
         system_prompt=SYSTEM_PROMPT,
-        middleware=[ConnectedToolsOnly(), AttachedFiles(), ask_first],
+        middleware=[ConnectedToolsOnly(), AttachedFiles(), RememberedFacts(), ask_first],
         subagents=[BILL_AUDITOR, READER],
         skills=[PLAYBOOKS_ROUTE],
         # The agent's own notes live in the checkpoint. So do the case's playbooks, which it can only read.

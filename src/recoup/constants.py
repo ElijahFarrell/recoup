@@ -110,6 +110,10 @@ DECISION_TO_APPROVAL_STATUS = {
 }
 
 
+# What the agent hears when the user says no and nothing else.
+REJECTED_WITHOUT_A_NOTE = "The user rejected this action. Do not retry it; ask what to change."
+
+
 class StepOutcome(StrEnum):
     """How a guided step went: something only the user can do, like submitting a web form."""
 
@@ -172,6 +176,14 @@ CONNECTOR_LABELS = {
     ConnectorName.GOOGLE_DRIVE: "Google Drive",
     ConnectorName.GOOGLE_CALENDAR: "Google Calendar",
 }
+
+
+class FactSource(StrEnum):
+    """Where a remembered fact came from."""
+
+    SETTINGS = "settings"  # the user typed it in Settings
+    SAID_IN_CASE = "said_in_case"  # the user wrote it to a case
+    OUTSIDE = "outside"  # the agent read it in an email, a document or on a page
 
 
 class FindingStatus(StrEnum):

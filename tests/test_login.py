@@ -15,7 +15,7 @@ from recoup.api import create_app
 from recoup.config import get_settings
 from recoup.login import LoginUnavailable, NotInvited, Session, SignedIn, WorkOSLogin
 from recoup.login_api import OPEN_PATHS, SESSION_COOKIE
-from recoup.models import Approval, Case, Finding, InboxItem
+from recoup.models import Approval, Case, Finding, InboxItem, RememberedFact
 from recoup.people import add_person, personal_workspace_id
 
 ALEX, BLAIR = "user_alex", "user_blair"
@@ -77,10 +77,12 @@ def test_nobody_reaches_someone_elses_data(app, database):
             id="find_alex", owner_id=ALEX, merchant_key="m", merchant="M", case_type="general", title="t", reason="r",
             message_id="1", thread_id="1", received_at="now",
         ))
-    ids = {"case_id": case_id, "file_id": file_id, "approval_id": "apr_alex", "finding_id": "find_alex", "step_id": "step", "name": "gmail"}
+        session.add(RememberedFact(id="fact_alex", workspace_id=personal_workspace_id(ALEX), text="Your insurer is BlueCross.", can_change=True))
+    ids = {"case_id": case_id, "file_id": file_id, "approval_id": "apr_alex", "finding_id": "find_alex", "fact_id": "fact_alex", "step_id": "step", "name": "gmail"}
     bodies = {
         "/cases/{case_id}/inputs": {"text": "send it"}, "/cases/{case_id}/mode": {"mode": "full_access"}, "/approvals/{approval_id}": {"decision": "approve"},
         "/cases/{case_id}/steps/{step_id}": {"outcome": "done"}, "/findings/{finding_id}": {"decision": "open"},
+        "/memory/{fact_id}": {"text": "x", "can_change": False},
     }
     # Playbooks are named by kind, not id: everyone has their own (tests/test_playbooks.py).
     # Deleting is silent about files that aren't yours; the file is checked below. Connector names aren't ids.
@@ -94,6 +96,7 @@ def test_nobody_reaches_someone_elses_data(app, database):
 
     assert blair.get("/cases").json() == []
     assert blair.get("/findings").json() == []
+    assert blair.get("/memory").json() == []
     assert blair.post("/cases", json={"title": "Mine", "details": "x", "file_ids": [file_id]}).status_code == 404
     blair.delete(f"/files/{file_id}")
     assert alex.get(f"/files/{file_id}").content == b"private"

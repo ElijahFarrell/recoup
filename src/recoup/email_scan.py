@@ -70,7 +70,8 @@ def decide_finding(session: Session, finding: Finding, decision: FindingDecision
         case_type=CaseType(finding.case_type), source=source, author_id=author_id,
         first_message={
             "text": f"Please look into this one from my email: {finding.title}. {finding.reason} "
-            f"The email is Gmail thread {finding.thread_id}, received {finding.received_at}."
+            f"The email is Gmail thread {finding.thread_id}, received {finding.received_at}.",
+            "written_by_recoup": True,  # from an email's contents, so never proof of what the user said
         },
     )
     finding.status = FindingStatus.OPENED

@@ -4,7 +4,7 @@
 // a matching approval.decided, scheduled follow-ups are timer.scheduled events whose timer hasn't
 // fired, and so on. Some of this would be cheaper as fields on the case (see BACKEND_REQUESTS.md).
 
-import type { ActionRequest, RecoupCase, RecoupEvent } from "./api";
+import type { ActionRequest, RecoupCase, RecoupEvent, WordsFromMemory } from "./api";
 import { firstDollarAmount } from "./caseText";
 import {
   AGENT_STATUS_ORDER,
@@ -24,6 +24,7 @@ export type PendingApproval = {
   approvalId: string;
   caseId: string;
   actionRequests: ActionRequest[];
+  fromMemory: WordsFromMemory[];
   requestedAt: string;
 };
 
@@ -117,6 +118,7 @@ export function digestCase(recoupCase: RecoupCase, events: RecoupEvent[]): CaseD
           approvalId: event.payload.approval_id,
           caseId: recoupCase.id,
           actionRequests: event.payload.action_requests,
+          fromMemory: event.payload.from_memory ?? [],
           requestedAt: event.created_at,
         });
         break;
