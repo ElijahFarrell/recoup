@@ -25,6 +25,8 @@ class OutgoingEmail:
 @dataclass(frozen=True)
 class SendReceipt:
     provider_message_id: str
+    # The conversation it's in, where replies will be. None if there's no real mailbox.
+    thread_id: str | None = None
 
 
 class DeliveryUnknown(RuntimeError):
@@ -46,12 +48,12 @@ class GmailConnector:
 
     def send(self, email: OutgoingEmail, *, idempotency_key: str) -> SendReceipt:
         try:
-            message_id = self.connectors.send_gmail(
+            sent = self.connectors.send_gmail(
                 email.owner_id, to_address=email.to_address, subject=email.subject, body=email.body
             )
         except ConnectorOutcomeUnknown as error:
             raise DeliveryUnknown(str(error)) from error
-        return SendReceipt(provider_message_id=message_id)
+        return SendReceipt(provider_message_id=sent["id"], thread_id=sent.get("threadId"))
 
 
 @dataclass

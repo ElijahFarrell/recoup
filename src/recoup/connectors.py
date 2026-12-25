@@ -113,10 +113,9 @@ class Connectors:
             raise ConnectorError(f"the file didn't download ({type(error).__name__})") from error
         return bytes(content)
 
-    def send_gmail(self, owner_id: str, *, to_address: str, subject: str, body: str) -> str:
-        """Send one email from the owner's Gmail. Returns Gmail's message id."""
-        sent = self._execute(owner_id, SEND_GMAIL_ACTION, {"recipient_email": to_address, "subject": subject, "body": body})
-        return sent["id"]
+    def send_gmail(self, owner_id: str, *, to_address: str, subject: str, body: str) -> dict[str, Any]:
+        """Send one email from the owner's Gmail. Returns Gmail's record of it."""
+        return self._execute(owner_id, SEND_GMAIL_ACTION, {"recipient_email": to_address, "subject": subject, "body": body})
 
     def _execute(self, owner_id: str, action: str, arguments: Mapping[str, Any]) -> dict[str, Any]:
         try:

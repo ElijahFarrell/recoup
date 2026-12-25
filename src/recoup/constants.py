@@ -21,6 +21,9 @@ class CaseStatus(StrEnum):
     NEEDS_ATTENTION = "needs_attention"  # something failed and a human should look
 
 
+FINISHED_CASE_STATUSES = (CaseStatus.WON, CaseStatus.LOST, CaseStatus.CLOSED)
+
+
 class CaseType(StrEnum):
     """What kind of problem a case is. It decides which playbook the case agent gets."""
 
@@ -162,6 +165,13 @@ class LiveEventKind(StrEnum):
     """Sent over SSE but never stored in the event log (see live_reply.py)."""
 
     AGENT_TYPING = "agent.typing"
+
+
+class ConnectFrom(StrEnum):
+    """The page where someone chose to connect an account. They come back to it."""
+
+    HOME = "home"
+    SETTINGS = "settings"
 
 
 class ConnectorName(StrEnum):

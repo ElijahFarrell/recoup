@@ -32,6 +32,7 @@ from .models import (
     InboxItem,
     LiveReply,
     OutboxMessage,
+    ReceivedEmail,
     RememberedFact,
     SlackThread,
     Timer,
@@ -44,7 +45,7 @@ from .people import personal_workspace_id
 
 logger = logging.getLogger("recoup.deletion")
 
-CASE_TABLES = (SlackThread, LiveReply, Event, InboxItem, Timer, Approval, OutboxMessage, Finding)
+CASE_TABLES = (SlackThread, LiveReply, Event, InboxItem, Timer, Approval, OutboxMessage, ReceivedEmail, Finding)
 
 # A run that was going may save one more checkpoint before it notices. Vercel ends any run within this.
 LONGEST_RUN = timedelta(minutes=5)

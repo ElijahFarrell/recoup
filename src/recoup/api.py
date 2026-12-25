@@ -27,6 +27,7 @@ from .constants import (
     AgentMode,
     ApprovalStatus,
     CaseType,
+    ConnectFrom,
     ConnectorName,
     Decision,
     EventKind,
@@ -38,6 +39,7 @@ from .constants import (
 from .db import Database
 from .deletion import delete_case
 from .email.mailbox import Accounts
+from .email_replies import collect_replies
 from .email_scan import FindingAlreadyDecided, decide_finding, new_findings, scan_mailbox
 from .events import load_events_after
 from .files import (
@@ -457,10 +459,11 @@ def create_app(
 
     @app.post("/connectors/{name}/connect")
     def connect_account(
-        user_id: CurrentUserId, name: ConnectorName, accounts: AccountsDependency, database: DatabaseDependency, case_id: str | None = None
+        user_id: CurrentUserId, name: ConnectorName, accounts: AccountsDependency, database: DatabaseDependency,
+        case_id: str | None = None, connect_from: ConnectFrom = ConnectFrom.SETTINGS,
     ) -> dict[str, str]:
-        """Where to sign in. Afterwards the user lands back on the case that asked, or on the connectors in Settings."""
-        page = "settings/connectors"
+        """Where to sign in. Afterwards the user lands back on the case that asked, or on the page they came from."""
+        page = "" if connect_from == ConnectFrom.HOME else "settings/connectors"
         if case_id:
             with database.transaction() as session:
                 page = f"cases/{load_case(session, user_id, case_id).id}"
@@ -469,6 +472,11 @@ def create_app(
     @app.delete("/connectors/{name}", status_code=204)
     def disconnect_account(user_id: CurrentUserId, name: ConnectorName, accounts: AccountsDependency) -> None:
         accounts.connectors.disconnect(user_id, name)
+
+    @app.post("/replies/check")
+    def check_replies(user_id: CurrentUserId, accounts: AccountsDependency, database: DatabaseDependency) -> dict[str, int]:
+        """Look for answers to the emails Recoup sent for this user. Cheap to call often: it skips what it just looked at."""
+        return {"new_replies": collect_replies(database, accounts.mailbox, user_id)}
 
     # ---------- playbooks ----------
 

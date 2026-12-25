@@ -7,6 +7,9 @@ from ..connectors import Connectors, ReadAction
 
 BODY_CHARS = 8_000
 
+SENT, INBOX = "SENT", "INBOX"
+NEVER_INCOMING = {"DRAFT", "SPAM", "TRASH"}
+
 
 @dataclass(frozen=True)
 class EmailAttachment:
@@ -24,6 +27,8 @@ class MailboxEmail:
     received_at: str
     text: str
     attachments: tuple[EmailAttachment, ...] = ()
+    # False for the user's own emails, drafts and spam.
+    is_incoming: bool = True
 
 
 class Mailbox(Protocol):
@@ -79,4 +84,10 @@ def _to_email(message: dict[str, Any], *, preview_only: bool) -> MailboxEmail:
             for attachment in message.get("attachmentList") or []
             if attachment.get("filename") and attachment.get("attachmentId")
         ),
+        is_incoming=_is_incoming(set(message.get("labelIds") or [])),
     )
+
+
+def _is_incoming(labels: set[str]) -> bool:
+    """An email someone sends to themselves is both sent and in the inbox. That counts."""
+    return not labels & NEVER_INCOMING and (SENT not in labels or INBOX in labels)

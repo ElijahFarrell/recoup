@@ -3,7 +3,7 @@
 There is no long-lived worker process here. Instead:
 - Any request that writes also starts a worker pass, which carries on after the response is
   sent (`wait_until`), for up to MAX_WORK_SECONDS.
-- A daily cron fires follow-ups, looks through the user's email and works off anything left.
+- A daily cron collects replies, fires follow-ups, looks through the user's email and works off anything left.
 
 If Vercel cuts a pass off, nothing is lost. It's the same as a crashed worker: the lease runs
 out, and the next pass resumes the run from its checkpoint.
@@ -26,6 +26,7 @@ from .config import get_settings
 from .connectors import ConnectorError
 from .constants import ConnectorName
 from .db import Database
+from .email_replies import collect_replies
 from .email_scan import scan_mailbox
 from .models import User
 from .spending import LimitReached
@@ -66,17 +67,18 @@ def daily(authorization: Annotated[str, Header()] = "") -> dict[str, int]:
         raise HTTPException(401, "wrong cron secret")
     with database.transaction() as session:
         user_ids = session.scalars(select(User.id)).all()
-    new_findings = 0
+    new_findings = new_replies = 0
     for user_id in user_ids if accounts else ():
         try:
             if ConnectorName.GMAIL in accounts.connectors.connected(user_id):
+                new_replies += collect_replies(database, accounts.mailbox, user_id)
                 new_findings += scan_mailbox(database, accounts.mailbox, orchestrator, user_id, limits)
         except LimitReached:
             continue
         except ConnectorError:
             logger.exception("an email scan failed; the others and follow-ups still run")
     worker.run_until_done(MAX_WORK_SECONDS)
-    return {"new_findings": new_findings}
+    return {"new_findings": new_findings, "new_replies": new_replies}
 
 
 app.mount("/api", create_app(database, accounts, orchestrator, make_browser(database, limits), login, limits, make_slack(settings)))

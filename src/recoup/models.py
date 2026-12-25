@@ -217,8 +217,21 @@ class OutboxMessage(Base):
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
     # When sending started, until it's sent. That's how a relay that died mid-send is noticed.
     sent_at: Mapped[datetime | None] = mapped_column(default=None)
+    # The conversation it started, and when that was last checked for replies (see email_replies.py).
+    thread_id: Mapped[str | None] = mapped_column(String(128), default=None)
+    replies_checked_at: Mapped[datetime | None] = mapped_column(default=None)
 
     __table_args__ = (UniqueConstraint("idempotency_key", name="uq_outbox_idempotency_key"),)
+
+
+class ReceivedEmail(Base):
+    """An email that was put in a case's inbox, so the next look at the mailbox doesn't add it again."""
+
+    __tablename__ = "received_emails"
+
+    case_id: Mapped[str] = mapped_column(ForeignKey("cases.id"), primary_key=True)
+    message_id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    received_at: Mapped[datetime] = mapped_column(default=utc_now)
 
 
 class Finding(Base):

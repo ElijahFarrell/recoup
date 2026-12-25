@@ -93,6 +93,7 @@ def deliver_pending(database: Database, connector: EmailConnector, limit: int = 
             message.status = OutboxStatus.SENT
             message.sent_at = utc_now()
             message.provider_message_id = receipt.provider_message_id
+            message.thread_id = receipt.thread_id
             append_event(
                 session,
                 message.case_id,
