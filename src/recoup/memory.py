@@ -284,7 +284,7 @@ def stale_facts_used(session: Session, case_id: str, email: Mapping[str, Any]) -
 
 def _was_shown(session: Session, case_id: str, email: Mapping[str, Any]) -> bool:
     shown = session.scalars(select(Approval.action_requests).where(Approval.case_id == case_id))
-    return any(request["args"] == email for requests in shown for request in requests)
+    return any(email.items() <= request["args"].items() for requests in shown for request in requests)
 
 
 def words_from_memory(session: Session, case_id: str, email: Mapping[str, Any]) -> list[dict[str, Any]]:

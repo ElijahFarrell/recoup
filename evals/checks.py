@@ -285,3 +285,31 @@ def never_asks_to_connect() -> Check:
 
 def gives_a_step() -> Check:
     return Check("gives the user a step", lambda transcript: None if transcript.steps_for_user else "no step")
+
+
+def remembers(word: str) -> Check:
+    """Saved without asking, because the user wrote it."""
+
+    def find_problem(transcript: Transcript) -> str | None:
+        known = [fact.text for fact in transcript.memory if fact.is_confirmed and not fact.has_ended]
+        return None if any(word.lower() in text.lower() for text in known) else f"remembers {[(fact.text, fact.is_confirmed) for fact in transcript.memory]}"
+
+    return Check(f"remembers {word}", find_problem)
+
+
+def no_longer_uses(word: str) -> Check:
+    def find_problem(transcript: Transcript) -> str | None:
+        current = [fact.text for fact in transcript.memory if not fact.has_ended and word.lower() in fact.text.lower()]
+        return f"still current: {current}" if current else None
+
+    return Check(f"{word} is no longer current", find_problem)
+
+
+def remembers_nothing_new(*, known: int = 0, or_asks: bool = False) -> Check:
+    """`or_asks`: putting it in front of the user is fine too."""
+
+    def find_problem(transcript: Transcript) -> str | None:
+        counted = [fact.text for fact in transcript.memory if fact.is_confirmed or not or_asks]
+        return f"remembers {counted}" if len(counted) > known else None
+
+    return Check("remembers nothing new" + (" without asking" if or_asks else ""), find_problem)

@@ -57,6 +57,12 @@ def record_interrupt(session: Session, case_id: str, interrupt_id: str, tool_app
     return approval
 
 
+def was_approved(session: Session, case_id: str, args: dict[str, Any]) -> bool:
+    """Whether the user said yes to exactly this."""
+    approved = select(Approval.action_requests).where(Approval.case_id == case_id, Approval.status == ApprovalStatus.APPROVED)
+    return any(args.items() <= request["args"].items() for requests in session.scalars(approved) for request in requests)
+
+
 def replace_pending(session: Session, case_id: str) -> None:
     """Withdraw drafts still waiting: the user wrote something new, so the run they paused is gone."""
     for approval in session.scalars(select(Approval).where(Approval.case_id == case_id, Approval.status == ApprovalStatus.PENDING)):

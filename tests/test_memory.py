@@ -4,6 +4,7 @@ from datetime import timedelta
 
 import pytest
 from fastapi.testclient import TestClient
+from langchain_core.messages import AIMessage
 from sqlalchemy import select
 
 from recoup.api import create_app
@@ -197,6 +198,20 @@ def test_an_old_fact_cannot_go_in_an_email_until_you_confirm_it(client, database
     with database.transaction() as session:
         assert session.scalars(select(Approval)).one().status == ApprovalStatus.PENDING
     assert not facts(client)[0]["needs_confirming"]
+
+
+def test_confirming_a_fact_next_to_the_email_does_not_skip_your_approval(client, database, make_worker):
+    """Found by the evals: the email had a problem when the approval was decided, and none when it was sent."""
+    fact_id = add(client)
+    make_stale(database, fact_id)
+    make_case(database, first_message="Still the same insurer. They overcharged me")
+    both = AIMessage(content="", tool_calls=[
+        *tool_call("confirm_fact", {"fact_id": fact_id, "user_quote": "Still the same insurer"}, "c1").tool_calls, *email().tool_calls,
+    ])
+    make_worker([both, email("e2")]).run_until_idle()
+    with database.transaction() as session:
+        assert session.scalars(select(OutboxMessage)).all() == []
+        assert session.scalars(select(Approval)).one().status == ApprovalStatus.PENDING
 
 
 @pytest.mark.parametrize(

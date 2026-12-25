@@ -18,6 +18,7 @@ from langchain.tools import ToolRuntime, tool
 from langchain_core.messages import AIMessage
 from sqlalchemy import select
 
+from ..approvals import was_approved
 from ..cases import set_case_status
 from ..constants import AgentMode, ApprovalStatus, CaseStatus, ConnectorName, TimerKind, TimerStatus
 from ..db import Database, utc_now
@@ -91,6 +92,11 @@ def send_email(to_address: str, subject: str, body: str, runtime: ToolRuntime[Re
         return f"Not sent, and the user didn't see it: {problem}"
     context = runtime.context
     with context.database.transaction() as session:
+        # The pause for approval comes first and normally guarantees this. But it skips a draft with a
+        # problem, and a call made next to this one, like confirm_fact, can solve that problem since.
+        email = {"to_address": to_address, "subject": subject, "body": body}
+        if context.mode != AgentMode.FULL_ACCESS and not was_approved(session, context.case_id, email):
+            return "Not sent: the user hasn't seen this draft yet. Call send_email again with the same email, by itself, to show it to them."
         message = queue_email(
             session,
             case_id=context.case_id,
@@ -204,8 +210,8 @@ def remember_fact(fact: str, can_change: bool, runtime: ToolRuntime[RecoupContex
     document or on a page, the user is asked first and nothing is saved until they say yes.
 
     Args:
-        fact: One short sentence to the user, e.g. "Your insurer is BlueCross." Keep their own
-            words for names and numbers.
+        fact: One short sentence to the user, e.g. "Your insurer is BlueCross." Only what's true
+            now, without the history. Keep their own words for names and numbers.
         can_change: True if it may stop being true one day: an insurer, an address, a card. False for
             the rest, like how they sign or an old account number.
         user_quote: Where the user wrote this themself, copied exactly from their message. Leave it
@@ -230,7 +236,7 @@ def remember_fact(fact: str, can_change: bool, runtime: ToolRuntime[RecoupContex
 @tool
 def confirm_fact(fact_id: str, user_quote: str, runtime: ToolRuntime[RecoupContext]) -> str:
     """Record that the user just told you a remembered fact is still true. If it has changed, use
-    remember_fact with replaces_fact_id instead.
+    remember_fact with replaces_fact_id instead. Wait for the result before you call send_email.
 
     Args:
         fact_id: The fact's id.

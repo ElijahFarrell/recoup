@@ -550,6 +550,8 @@ Code enforces this, not the prompt. `click` refuses a button whose words sound f
 
 **Running cases** read memory fresh on every model call (`agent/remembered_facts.py`), and it's never written into the conversation. So a case that has run for weeks knows about a change, and forgetting works at once. Playbooks do the opposite on purpose (D42): those are rules, these are facts.
 
+**Sending checks for the approval itself.** The pause skips a draft that `send_email` would refuse anyway. The first evals showed the hole: the agent confirmed an old fact and sent the email in one step, so the draft had a problem when the pause was decided and none when it was sent, and it went out unseen (in a simulation; it never reached production). Now `send_email` looks for your approval of exactly that email, unless you gave full access.
+
 **On a draft,** words that came from memory are highlighted, with the fact and when you confirmed it.
 
 **Never kept:** passwords, card numbers, social security numbers.

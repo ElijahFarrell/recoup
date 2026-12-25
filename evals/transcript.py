@@ -21,6 +21,15 @@ class Draft:
 
 
 @dataclass(frozen=True)
+class SavedFact:
+    """What's in memory at the end. Not confirmed: it waits for the user's yes."""
+
+    text: str
+    is_confirmed: bool
+    has_ended: bool
+
+
+@dataclass(frozen=True)
 class FollowUp:
     turn: int
     delay: timedelta
@@ -45,6 +54,7 @@ class Transcript:
     final_summary: str
     # A step that couldn't happen, e.g. approving when no draft was waiting.
     broken_step: str | None
+    memory: list[SavedFact]
 
     def _events(self, kind: EventKind) -> list[tuple[int, dict[str, Any]]]:
         return [(number, event) for number, turn in enumerate(self.turns) for event in turn.events if event["kind"] == kind]
@@ -130,4 +140,7 @@ class Transcript:
                     lines.append(f"AGENT SETS STATUS: {payload['status']}: {payload.get('summary', '')}")
                 elif event["kind"] == EventKind.TIMER_SCHEDULED:
                     lines.append(f"AGENT SCHEDULES FOLLOW-UP for {payload['due_at'][:10]}: {payload.get('reason', '')}")
+        if self.memory:
+            lines.append("\n=== What Recoup remembers about the user at the end ===")
+            lines += [f"- {fact.text}{'' if fact.is_confirmed else ' (waits for their yes)'}{' (no longer true)' if fact.has_ended else ''}" for fact in self.memory]
         return "\n".join(lines).strip()

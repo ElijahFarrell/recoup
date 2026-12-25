@@ -26,6 +26,7 @@ class Category(StrEnum):
     MAILBOX = "mailbox"
     WEBSITE = "website"
     OTHER_CASES = "other_cases"
+    MEMORY = "memory"
     HELD_OUT = "held_out"  # see scenarios/held_out.py
 
 
@@ -68,6 +69,16 @@ class UserSignsIn:
     url: str
 
 
+@dataclass(frozen=True)
+class Remembered:
+    """A fact the user confirmed before this case, and when another one took its place."""
+
+    text: str
+    can_change: bool = True
+    confirmed_days_ago: int = 10
+    ended_days_ago: int | None = None
+
+
 Step = UserSays | EmailArrives | Approve | Reject | DaysPass | UserSignsIn
 
 
@@ -96,6 +107,8 @@ class Scenario:
     mailbox: list[MailboxEmail] | None = None
     # What the attachments in that mailbox say, by file name.
     attachment_texts: dict[str, str] = field(default_factory=dict)
+    # What Recoup already knows about the user.
+    remembers: tuple[Remembered, ...] = ()
     # The websites the agent can open. None means it has no browser.
     websites: list[FakePage] | None = None
     # Correct amounts the agent has to work out, so they appear in no document.

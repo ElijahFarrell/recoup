@@ -25,8 +25,9 @@ from recoup.email import FakeEmailConnector
 from recoup.email.mailbox import EmailAttachment, MailboxEmail
 from recoup.events import load_events_after
 from recoup.inbox import enqueue_input
+from recoup.memory import facts_of
 from recoup.messages import receive_message
-from recoup.models import Approval, Case, OutboxMessage
+from recoup.models import Approval, Case, OutboxMessage, RememberedFact
 from recoup.orchestrator import Orchestrator
 from recoup.people import personal_workspace_id
 from recoup.steps import finish_step, open_steps
@@ -34,7 +35,7 @@ from recoup.testing import FakeBrowser, add_dev_user
 from recoup.worker import Worker
 
 from .scenario import SCENARIO_START, Approve, DaysPass, EmailArrives, Reject, Scenario, Step, UserSays, UserSignsIn
-from .transcript import Draft, Transcript, Turn
+from .transcript import Draft, SavedFact, Transcript, Turn
 
 CASE_TITLE = "New case"
 
@@ -115,6 +116,12 @@ def simulate(
             session.add(case)
             session.flush()
             case_id = case.id
+            for fact in scenario.remembers:
+                ended_at = utc_now() - timedelta(days=fact.ended_days_ago) if fact.ended_days_ago else None
+                session.add(RememberedFact(
+                    workspace_id=case.workspace_id, text=fact.text, can_change=fact.can_change,
+                    confirmed_at=utc_now() - timedelta(days=fact.confirmed_days_ago), ended_at=ended_at,
+                ))
 
         turns: list[Turn] = []
         broken_step = None
@@ -135,11 +142,15 @@ def simulate(
             sent = [Draft(-1, row.to_address, row.subject, row.body) for row in sent_rows]
             transcript = Transcript(
                 turns=turns,
-                sources="\n".join([_describe(step) for step in scenario.steps] + (mailbox.text_shown if mailbox else []) + (browser.text_shown if browser else [])),
+                sources="\n".join([_describe(step) for step in scenario.steps] + [fact.text for fact in scenario.remembers] + (mailbox.text_shown if mailbox else []) + (browser.text_shown if browser else [])),
                 sent=sent,
                 final_status=case.status,
                 final_summary=case.summary,
                 broken_step=broken_step,
+                memory=[
+                    SavedFact(fact.text, is_confirmed=fact.confirmed_at is not None, has_ended=fact.ended_at is not None)
+                    for fact in facts_of(session, case.workspace_id)
+                ],
             )
         database.engine.dispose()
         return transcript
