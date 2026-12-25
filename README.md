@@ -6,7 +6,7 @@ An agent that gets your money back, and keeps at it for weeks.
 
 ![Recoup's landing page](docs/images/landing.png)
 
-You say what went wrong: a dentist charged you twice, a forgotten subscription renewed, a refund never came. Recoup works out what kind of problem it is, writes to the company, waits for your OK, sends it, and follows up until there's an answer. Nothing goes out before you approve it.
+You say what went wrong: a dentist charged you twice, a forgotten subscription renewed, a refund never came. Recoup works out what kind of problem it is, writes to the company, waits for your OK, sends it, and follows up until there's an answer. Nothing goes out before you approve it, unless you give a case full access.
 
 ![A drafted email waiting for approval, with the case's details next to it](docs/images/approval.png)
 
