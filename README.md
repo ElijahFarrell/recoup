@@ -173,3 +173,7 @@ langgraph.json      for the LangSmith Deployment milestone
 - `EVENT_POLL_SECONDS`: how often a live stream checks for new events.
 - `RECOUP_API_URL`: where the CLI finds the API.
 - Optional LangSmith tracing variables.
+
+## License
+
+[MIT](LICENSE)
