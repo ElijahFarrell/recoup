@@ -328,3 +328,44 @@ class Deletion(Base):
     not_before: Mapped[datetime]
     # When the last of it was gone, also outside our own tables.
     finished_at: Mapped[datetime | None] = mapped_column(default=None)
+
+
+class SlackLink(Base):
+    """Someone who uses Recoup from Slack too (see slack/)."""
+
+    __tablename__ = "slack_links"
+
+    # No foreign key: when someone deletes their account, this goes after they do (see deletion.py).
+    user_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    team_id: Mapped[str] = mapped_column(String(32))
+    slack_user_id: Mapped[str] = mapped_column(String(32))
+    # Their direct messages with Recoup.
+    channel_id: Mapped[str] = mapped_column(String(32))
+    # Encrypted. With it, anyone could write to them as Recoup.
+    sealed_token: Mapped[str] = mapped_column(Text)
+    linked_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+    __table_args__ = (UniqueConstraint("team_id", "slack_user_id", name="uq_slack_links_team_user"),)
+
+
+class SlackThread(Base):
+    """A case's thread in Slack, and how much of the case has been told there (see slack/relay.py)."""
+
+    __tablename__ = "slack_threads"
+
+    case_id: Mapped[str] = mapped_column(ForeignKey("cases.id"), primary_key=True)
+    # Slack's id of the thread's first message. Empty until there's something to say.
+    thread_ts: Mapped[str | None] = mapped_column(String(32), default=None, index=True)
+    # The last event that was looked at.
+    posted_seq: Mapped[int] = mapped_column(default=0)
+    # Which message asks for what, by approval or step id: {"ts": ..., "seq": ..., "has_title": ...}
+    asked_in: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+
+
+class SlackDelivery(Base):
+    """An event from Slack that was handled. Slack sends one again when we answer slowly."""
+
+    __tablename__ = "slack_deliveries"
+
+    event_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    received_at: Mapped[datetime] = mapped_column(default=utc_now)

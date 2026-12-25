@@ -5,7 +5,7 @@ It happens in two steps, because not everything is in our own tables:
 1. `delete_case` and `delete_account` remove every row in one transaction. From then on it's gone
    for the user, and a worker still running the case loses its lease and stops.
 2. `finish_deletions` removes what's elsewhere: LangGraph's checkpoints, and for an account the
-   connected accounts, the browser's saved sign-ins and the login. A worker does this right after,
+   connected accounts, Slack, the browser's saved sign-ins and the login. A worker does this right after,
    and tries again until it worked.
 
 What stays is one row in `deletions`: what kind of thing, its id, when it was asked for and when it
@@ -33,6 +33,7 @@ from .models import (
     LiveReply,
     OutboxMessage,
     RememberedFact,
+    SlackThread,
     Timer,
     UploadedFile,
     User,
@@ -43,7 +44,7 @@ from .people import personal_workspace_id
 
 logger = logging.getLogger("recoup.deletion")
 
-CASE_TABLES = (LiveReply, Event, InboxItem, Timer, Approval, OutboxMessage, Finding)
+CASE_TABLES = (SlackThread, LiveReply, Event, InboxItem, Timer, Approval, OutboxMessage, Finding)
 
 # A run that was going may save one more checkpoint before it notices. Vercel ends any run within this.
 LONGEST_RUN = timedelta(minutes=5)

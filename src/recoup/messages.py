@@ -27,7 +27,7 @@ GO_AHEAD = {
 def receive_message(session: Session, case: Case, text: str, *, file_ids: list[str], source: InputSource, author_id: str) -> InboxItem | None:
     """Queue a message for the agent. Returns None if it approved a draft instead."""
     waiting = session.scalars(select(Approval).where(Approval.case_id == case.id, Approval.status == ApprovalStatus.PENDING)).all()
-    if len(waiting) == 1 and not file_ids and _is_go_ahead(text):
+    if len(waiting) == 1 and not file_ids and is_go_ahead(text):
         try:
             decide(session, waiting[0].id, Decision.APPROVE, via=source, by=author_id)
             return None
@@ -47,5 +47,5 @@ def receive_message(session: Session, case: Case, text: str, *, file_ids: list[s
     return item
 
 
-def _is_go_ahead(text: str) -> bool:
+def is_go_ahead(text: str) -> bool:
     return " ".join(re.findall(r"[a-z']+", text.lower())) in GO_AHEAD

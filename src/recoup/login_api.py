@@ -22,7 +22,8 @@ ATTEMPT_COOKIE = "recoup_sign_in"
 SESSION_SECONDS = 30 * 24 * 60 * 60
 ATTEMPT_SECONDS = 10 * 60
 
-OPEN_PATHS = frozenset({"/health", "/auth/login", "/auth/callback"})
+# Slack signs what it sends to the last two (slack/api.py).
+OPEN_PATHS = frozenset({"/health", "/auth/login", "/auth/callback", "/slack/events", "/slack/actions"})
 READ_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 

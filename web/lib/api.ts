@@ -92,6 +92,9 @@ export type Connectors = { available: boolean; connectors: Connector[] };
 // browser before, so sites may still be signed in.
 export type AgentBrowser = { available: boolean; has_logins: boolean };
 
+// `available` is false when the server has no Slack app.
+export type SlackStatus = { available: boolean; connected: boolean };
+
 // A charge the email scan wants to ask about.
 export type Finding = {
   id: string;
@@ -301,6 +304,9 @@ export const api = {
   signOut: () => request<{ url: string }>("/auth/logout", { method: "POST" }),
   // Answers with where to go next, like signing out does.
   deleteAccount: () => request<{ url: string }>("/me", { method: "DELETE" }),
+  getSlack: () => request<SlackStatus>("/slack"),
+  connectSlack: () => request<{ sign_in_url: string }>("/slack/connect", { method: "POST" }),
+  disconnectSlack: () => request<void>("/slack", { method: "DELETE" }),
   getBrowser: () => request<AgentBrowser>("/browser"),
   // Where to watch and use the case's browser. With a step, a browser that closed opens again on its page.
   viewBrowser: ({ caseId, stepId }: { caseId: string; stepId?: string }) =>

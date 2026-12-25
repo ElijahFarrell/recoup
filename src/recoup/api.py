@@ -61,6 +61,8 @@ from .models import Approval, Case, Finding, RememberedFact
 from .orchestrator import Orchestrator
 from .people import cases_seen_by, personal_workspace_id
 from .playbooks import MAX_PLAYBOOK_CHARS, playbooks_of, reset_playbook, save_playbook
+from .slack import SlackApp
+from .slack.api import add_slack
 from .spending import MICROS_PER_DOLLAR, LimitReached, SpendingLimits, is_unlimited, spent_this_month, start_of_next_month
 from .steps import StepAlreadyFinished, UnknownStep, finish_step, open_steps
 
@@ -164,6 +166,7 @@ def finding_to_dict(finding: Finding) -> dict[str, Any]:
 def create_app(
     database: Database | None = None, accounts: Accounts | None = None, orchestrator: Orchestrator | None = None,
     browser: KernelBrowser | None = None, login: Login | None = None, limits: SpendingLimits | None = None,
+    slack: SlackApp | None = None,
 ) -> FastAPI:
     """Without `accounts` (no Composio key) there is nothing to connect or scan, and without `browser`
     (no Kernel key) nothing to look at. The API says so. Without `login`, everyone is the dev user, and without `limits` nobody runs out."""
@@ -171,6 +174,7 @@ def create_app(
     app = FastAPI(title="Recoup API")
     app.state.database = database or Database(settings.database_url)
     add_login(app, app.state.database, login, settings.web_url)
+    add_slack(app, app.state.database, slack, settings.web_url)
 
     def get_database(request: Request) -> Database:
         return request.app.state.database

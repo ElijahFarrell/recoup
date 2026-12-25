@@ -169,6 +169,7 @@ export const InputSource = {
   Cli: "cli",
   Email: "email",
   Scheduler: "scheduler",
+  Slack: "slack",
   Test: "test",
 } as const;
 export type InputSource = ValueOf<typeof InputSource>;
@@ -472,6 +473,7 @@ export const INPUT_SOURCE_LABELS: Record<InputSource, string> = {
   [InputSource.Cli]: "from the terminal",
   [InputSource.Email]: "by email",
   [InputSource.Scheduler]: "on schedule",
+  [InputSource.Slack]: "from Slack",
   [InputSource.Test]: "from a test",
 };
 

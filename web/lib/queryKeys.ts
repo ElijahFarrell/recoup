@@ -9,6 +9,7 @@ export const queryKeys = {
   memory: ["memory"] as const,
   browser: ["browser"] as const,
   liveView: (caseId: string) => ["live-view", caseId] as const,
+  slack: ["slack"] as const,
   findings: ["findings"] as const,
   case: (caseId: string) => ["case", caseId] as const,
   liveReply: (caseId: string) => ["live-reply", caseId] as const,

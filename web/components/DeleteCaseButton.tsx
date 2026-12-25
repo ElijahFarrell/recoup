@@ -12,7 +12,7 @@ export function DeleteCaseButton({ caseId }: { caseId: string }) {
       onConfirm={() => mutate()}
       className="self-start"
     >
-      The conversation, its files and any drafts are deleted for good, and your agent stops working on it. Emails already sent stay in your email account.
+      The conversation, its files and any drafts are deleted for good, and your agent stops working on it. Emails already sent stay in your email account, and messages in Slack stay there.
       Facts you confirmed stay in Settings.
     </ConfirmDeleteButton>
   );

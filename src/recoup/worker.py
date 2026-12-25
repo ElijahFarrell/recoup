@@ -30,6 +30,7 @@ from .models import Case, InboxItem, OutboxMessage
 from .orchestrator import Orchestrator
 from .outbox import deliver_pending
 from .runner import run_input
+from .slack import SlackApp, deliver_to_slack
 from .sorting import sort_new_case
 from .spending import LimitReached, SpendingLimits, SpendingMeter
 from .timers import fire_due_timers
@@ -48,6 +49,8 @@ class Worker:
     find_connected: Callable[[str], frozenset[ConnectorName]] = lambda owner_id: frozenset(ConnectorName)
     # Deletes a person at the other services we use: connected accounts, browser, login.
     erase_elsewhere: Callable[[str], None] = lambda user_id: None
+    # Without it, cases are only told about in the web app.
+    slack: SlackApp | None = None
     # Without any, spending is only recorded.
     spending_limits: SpendingLimits | None = None
     settings: Settings = field(default_factory=get_settings)
@@ -60,12 +63,13 @@ class Worker:
         return self.run_next_case() or scheduler_worked
 
     def run_scheduler_once(self) -> bool:
-        """Fire due timers, send queued emails and finish deletions. Returns True if there were any."""
+        """Fire due timers, send queued emails, tell Slack what's new and finish deletions. Returns True if there were any."""
         resume_paused_inputs(self.database, self.spending_limits)
         timers_fired = fire_due_timers(self.database)
         emails_sent = deliver_pending(self.database, self.connector)
+        slack_messages_sent = deliver_to_slack(self.database, self.slack, self.settings.web_url)
         deletions_finished = finish_deletions(self.database, self.graph.checkpointer, self.erase_elsewhere)
-        return timers_fired + emails_sent + deletions_finished > 0
+        return timers_fired + emails_sent + slack_messages_sent + deletions_finished > 0
 
     def run_next_case(self) -> bool:
         """Claim one case and run its pending inputs. Returns False if no case was waiting."""

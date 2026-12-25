@@ -71,6 +71,7 @@ class InputSource(StrEnum):
     CLI = "cli"
     EMAIL = "email"
     SCHEDULER = "scheduler"
+    SLACK = "slack"
     TEST = "test"
 
 
@@ -198,6 +199,18 @@ class SignInProblem(StrEnum):
     """Why signing in didn't work. The sign-in page explains it."""
 
     FAILED = "failed"
+
+
+class SlackAction(StrEnum):
+    """The buttons on a Slack message."""
+
+    APPROVE = "approve"
+    REJECT = "reject"
+    STEP_DONE = "step_done"
+    STEP_STUCK = "step_stuck"
+    # These two only open a page.
+    OPEN_CASE = "open_case"
+    OPEN_PAGE = "open_page"
 
 
 class DeletionKind(StrEnum):

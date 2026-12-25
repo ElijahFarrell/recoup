@@ -29,7 +29,7 @@ from .db import Database
 from .email_scan import scan_mailbox
 from .models import User
 from .spending import LimitReached
-from .services import WORKOS_KEY_ENV, make_accounts, make_browser, make_login, make_orchestrator, make_spending_limits, make_worker
+from .services import WORKOS_KEY_ENV, make_accounts, make_browser, make_login, make_orchestrator, make_slack, make_spending_limits, make_worker
 
 # The function may run for 300 seconds. Stop taking new work early enough to finish a run.
 MAX_WORK_SECONDS = 200
@@ -79,4 +79,4 @@ def daily(authorization: Annotated[str, Header()] = "") -> dict[str, int]:
     return {"new_findings": new_findings}
 
 
-app.mount("/api", create_app(database, accounts, orchestrator, make_browser(database, limits), login, limits))
+app.mount("/api", create_app(database, accounts, orchestrator, make_browser(database, limits), login, limits, make_slack(settings)))

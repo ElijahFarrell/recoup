@@ -19,12 +19,15 @@ from .email import EmailConnector, FakeEmailConnector, GmailConnector
 from .email.mailbox import Accounts, GmailMailbox
 from .login import WorkOSLogin
 from .orchestrator import Orchestrator
+from .slack import SlackApp
+from .slack.links import disconnect as disconnect_slack
 from .spending import MODEL_PRICES, SpendingLimits, charge_for_browser
 from .worker import Worker
 
 COMPOSIO_KEY_ENV = "COMPOSIO_API_KEY"
 KERNEL_KEY_ENV = "KERNEL_API_KEY"
 WORKOS_KEY_ENV = "WORKOS_API_KEY"
+SLACK_ID_ENV = "SLACK_CLIENT_ID"
 
 
 def make_accounts() -> Accounts | None:
@@ -62,10 +65,25 @@ def make_login(settings: Settings) -> WorkOSLogin | None:
     )
 
 
-def _erase_elsewhere(accounts: Accounts | None, browser: KernelBrowser | None, login: WorkOSLogin | None, user_id: str) -> None:
+def make_slack(settings: Settings) -> SlackApp | None:
+    """None without a Slack app. Then cases are only in the web app."""
+    client_id = os.environ.get(SLACK_ID_ENV)
+    if not client_id:
+        return None
+    return SlackApp(
+        client_id=client_id, client_secret=os.environ["SLACK_CLIENT_SECRET"], signing_secret=os.environ["SLACK_SIGNING_SECRET"],
+        encryption_key=os.environ["ENCRYPTION_KEY"], web_url=settings.web_url,
+    )
+
+
+def _erase_elsewhere(
+    database: Database, accounts: Accounts | None, slack: SlackApp | None, browser: KernelBrowser | None, login: WorkOSLogin | None, user_id: str,
+) -> None:
     """The login goes last: until everything else is gone, a retry may still need to happen."""
     if accounts:
         accounts.connectors.disconnect_all(user_id)
+    if slack:
+        disconnect_slack(database, slack, user_id)
     if browser:
         browser.forget_logins(user_id)
     if login:
@@ -79,7 +97,7 @@ def make_orchestrator(settings: Settings) -> Orchestrator:
 def make_worker(settings: Settings, database: Database, *, run_scheduler: bool = True) -> Worker:
     accounts = make_accounts()
     limits = make_spending_limits(settings)
-    browser = make_browser(database, limits)
+    browser, slack = make_browser(database, limits), make_slack(settings)
     connector: EmailConnector = GmailConnector(accounts.connectors) if accounts else FakeEmailConnector()
     graph = build_agent(
         checkpointer=make_checkpointer(settings.checkpoint_url),
@@ -89,7 +107,7 @@ def make_worker(settings: Settings, database: Database, *, run_scheduler: bool =
     )
     worker = Worker(
         database=database, graph=graph, connector=connector, orchestrator=make_orchestrator(settings),
-        erase_elsewhere=partial(_erase_elsewhere, accounts, browser, make_login(settings)),
+        erase_elsewhere=partial(_erase_elsewhere, database, accounts, slack, browser, make_login(settings)), slack=slack,
         spending_limits=limits, settings=settings, run_scheduler=run_scheduler,
     )
     if accounts:
@@ -100,4 +118,4 @@ def make_worker(settings: Settings, database: Database, *, run_scheduler: bool =
 def make_api() -> FastAPI:
     settings = get_settings()
     database, limits = Database(settings.database_url), make_spending_limits(settings)
-    return create_app(database, make_accounts(), make_orchestrator(settings), make_browser(database, limits), make_login(settings), limits)
+    return create_app(database, make_accounts(), make_orchestrator(settings), make_browser(database, limits), make_login(settings), limits, make_slack(settings))
