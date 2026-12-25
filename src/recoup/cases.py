@@ -25,12 +25,19 @@ def open_case(
     return case
 
 
-def set_case_status(session: Session, case_id: str, status: CaseStatus, summary: str) -> None:
-    """Change a case's status and summary, and log it. The dashboard shows both."""
+def amount_at_stake(case: Case) -> float | None:
+    """In dollars."""
+    return None if case.amount_cents is None else case.amount_cents / 100
+
+
+def set_case_status(session: Session, case_id: str, status: CaseStatus, summary: str, *, needed_from_user: str = "") -> None:
+    """Change where a case stands, and log it. The case's details panel shows all of it."""
     case = session.get_one(Case, case_id)
     case.status = status
     case.summary = summary
-    append_event(session, case_id, EventKind.CASE_STATUS_CHANGED, {"status": status, "summary": summary})
+    append_event(session, case_id, EventKind.CASE_STATUS_CHANGED, {
+        "status": status, "summary": summary, "needed_from_user": needed_from_user, "amount_at_stake": amount_at_stake(case),
+    })
 
 
 def set_case_mode(session: Session, case: Case, mode: AgentMode, source: InputSource) -> None:

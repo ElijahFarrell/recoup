@@ -87,6 +87,8 @@ class Case(Base):
     # open · waiting · won · lost · closed · needs_attention
     status: Mapped[str] = mapped_column(String(32), default=CaseStatus.OPEN)
     summary: Mapped[str] = mapped_column(Text, default="")
+    # The money the user wants back. Empty until the agent knows it.
+    amount_cents: Mapped[int | None] = mapped_column(default=None)
     # An AgentMode: what the agent may do without asking.
     mode: Mapped[str] = mapped_column(String(16), default=AgentMode.AUTO, server_default=AgentMode.AUTO)
     created_at: Mapped[datetime] = mapped_column(default=utc_now)

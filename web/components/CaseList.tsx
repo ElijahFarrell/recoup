@@ -46,7 +46,7 @@ function CaseRow({ digest, now }: { digest: CaseDigest; now: number }) {
           </ItemDescription>
         )}
         <span className="text-xs text-muted-foreground">
-          <NextStep digest={digest} now={now} />
+          {digest.neededFromYou || <NextStep digest={digest} now={now} />}
         </span>
       </ItemContent>
       <ItemActions className="max-sm:basis-full">

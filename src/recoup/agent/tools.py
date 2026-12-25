@@ -12,13 +12,15 @@ import json
 import re
 from dataclasses import dataclass
 from datetime import timedelta
-from typing import Any
+from typing import Annotated, Any
 
 from langchain.tools import ToolRuntime, tool
 from langchain_core.messages import AIMessage
+from pydantic import Field
 from sqlalchemy import select
 
 from ..approvals import was_approved
+from ..cases import amount_at_stake as dollars_at_stake
 from ..cases import set_case_status
 from ..constants import AgentMode, ApprovalStatus, CaseStatus, ConnectorName, TimerKind, TimerStatus
 from ..db import Database, utc_now
@@ -28,6 +30,8 @@ from ..models import Approval, Case, OutboxMessage, Timer
 from ..outbox import idempotency_key_for, queue_email
 from ..steps import suggest_step
 from ..timers import schedule_timer
+
+MAX_AMOUNT = 10_000_000
 
 
 @dataclass
@@ -163,18 +167,28 @@ def update_case_status(
     status: CaseStatus,
     summary: str,
     runtime: ToolRuntime[RecoupContext],
+    needed_from_user: str = "",
+    amount_at_stake: Annotated[float, Field(ge=0, le=MAX_AMOUNT)] | None = None,
 ) -> str:
-    """Record where the case stands, in one or two sentences the user will see on their dashboard.
+    """Record where the case stands. The user sees it next to the conversation, so write it to them.
 
     Args:
         status: open (working on it), waiting (on someone else), won, lost, closed, or
             needs_attention (stuck: the user has to step in).
-        summary: Current state of the case, e.g. "Disputed the $340 duplicate charge; waiting on Acme Health."
+        summary: What has happened so far, in one or two sentences, e.g. "Disputed the $340 duplicate
+            charge; waiting on Acme Health." Call the user "you", never "the user".
+        needed_from_user: The one thing you need them to tell or send you, in a few words, e.g. "The
+            email on your Starz account." Leave empty if you need nothing, or only their answer to an
+            email or a step they already see.
+        amount_at_stake: The dollars they want back, once you know the exact figure. Correct it when
+            it turns out different. Leave empty if it hasn't changed.
     """
     context = runtime.context
     with context.database.transaction() as session:
         assert_lease_held(session, context.claim)
-        set_case_status(session, context.case_id, status, summary)
+        if amount_at_stake is not None:
+            session.get_one(Case, context.case_id).amount_cents = round(amount_at_stake * 100)
+        set_case_status(session, context.case_id, status, summary, needed_from_user=needed_from_user)
     return f"Case is now {status}."
 
 
@@ -191,6 +205,7 @@ def get_case_overview(runtime: ToolRuntime[RecoupContext]) -> str:
             "title": case.title,
             "status": case.status,
             "summary": case.summary,
+            "amount_at_stake": dollars_at_stake(case),
             "emails": [
                 {"to": email.to_address, "subject": email.subject, "status": email.status,
                  "sent_at": email.sent_at.isoformat() + "Z" if email.sent_at else None}

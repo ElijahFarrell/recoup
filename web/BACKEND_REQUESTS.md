@@ -62,6 +62,8 @@ like it's still working until the run is retried.
 
 ## 4. Money at stake on a case
 
+**`amount_at_stake` is built** (D45), in dollars. `amount_recovered` isn't: a won case shows the amount that was at stake.
+
 ```jsonc
 {
   "amount_at_stake": { "amount_cents": 34000, "currency": "USD" },  // or null
@@ -75,8 +77,8 @@ from amounts it found in the user's own inputs, never guessed (D12's "no invente
 **Why:** each row and the home summary line show the money involved ("$1,081 in dispute across 5
 open cases. $35 recovered so far.").
 
-**Without it:** the UI takes the first dollar amount in the case title, or else in the first
-message (`web/lib/caseText.ts`). That's a heuristic: "$59.99 a month" shows as $59.99.
+**Without it:** for cases from before D45, the UI takes the first dollar amount in the case title, or
+else in the first message (`web/lib/caseText.ts`).
 
 ## 5. A case stage
 

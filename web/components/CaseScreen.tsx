@@ -15,17 +15,15 @@ import { useBrowserPanel } from "@/hooks/useBrowserPanel";
 import { useCaseAgent } from "@/hooks/useCaseAgent";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useNow } from "@/hooks/useNow";
-import type { CaseDigest } from "@/lib/caseDigest";
 import { DEV_TOOLS_ENABLED } from "@/lib/config";
-import { AgentStatus } from "@/lib/constants";
-import { formatMoney } from "@/lib/format";
 import { ApiUnreachable } from "./ApiUnreachable";
 import { ApprovalQueue } from "./ApprovalQueue";
 import { BrowserPanel } from "./BrowserPanel";
+import { CaseDetails } from "./CaseDetails";
+import { CaseDetailsButton } from "./CaseDetailsButton";
 import { Composer } from "./Composer";
 import { FactProposals } from "./FactProposals";
 import { LiveReply } from "./LiveReply";
-import { NextStep } from "./NextStep";
 import { PageHeader } from "./PageHeader";
 import { SimulateEmailDialog } from "./SimulateEmailDialog";
 import { StepList } from "./StepList";
@@ -42,6 +40,11 @@ export function CaseScreen({ caseId }: { caseId: string }) {
     <>
       <PageHeader title={digest?.recoupCase.title ?? "Case"} connection={connection}>
         {digest && <StatusBadge status={digest.agentStatus} />}
+        {digest && (
+          <CaseDetailsButton className={browserPanel.isOpen ? undefined : "lg:hidden"}>
+            <CaseDetails digest={digest} now={now} />
+          </CaseDetailsButton>
+        )}
         {browserPanel.show && (
           <Button variant="ghost" size="sm" onClick={browserPanel.show}>
             <GlobeIcon />
@@ -67,10 +70,10 @@ export function CaseScreen({ caseId }: { caseId: string }) {
           <Skeleton className="h-24 w-full" />
         </div>
       ) : (
-        // On a wide screen the browser is on the right. On a narrow one it sits above the chat.
+        // On a wide screen the details are on the right, and the browser takes their place while it's open.
+        // On a narrow one the browser sits above the chat, and the details open from the top bar.
         <div className="flex min-h-0 flex-1 flex-col-reverse lg:flex-row">
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-            <CaseStanding digest={digest} now={now} />
             <MessageScrollerProvider autoScroll defaultScrollPosition="end">
               <MessageScroller className="flex-1">
                 <MessageScrollerViewport>
@@ -95,30 +98,15 @@ export function CaseScreen({ caseId }: { caseId: string }) {
               </Composer>
             </div>
           </div>
-          {browserPanel.isOpen && <BrowserPanel caseId={caseId} stepId={browserPanel.stepId} onHide={browserPanel.hide} />}
+          {browserPanel.isOpen ? (
+            <BrowserPanel caseId={caseId} stepId={browserPanel.stepId} onHide={browserPanel.hide} />
+          ) : (
+            <aside aria-label="Case details" className="w-72 shrink-0 overflow-y-auto border-l bg-muted/30 p-5 max-lg:hidden">
+              <CaseDetails digest={digest} now={now} />
+            </aside>
+          )}
         </div>
       )}
     </>
-  );
-}
-
-// Where the case stands, always in view: the summary, what happens next, and the money.
-function CaseStanding({ digest, now }: { digest: CaseDigest; now: number }) {
-  const isWon = digest.agentStatus === AgentStatus.Won;
-  return (
-    <div className="shrink-0 border-b bg-muted/30">
-      <div className="mx-auto flex w-full max-w-3xl flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-4 py-2.5 text-sm">
-        {digest.summary && <p className="basis-full text-pretty">{digest.summary}</p>}
-        <p className="text-muted-foreground">
-          <NextStep digest={digest} now={now} showDaysUntil />
-        </p>
-        {digest.amountAtStake !== null && (
-          <p className="text-muted-foreground">
-            <span className="font-medium text-foreground tabular-nums">{formatMoney(digest.amountAtStake)}</span>{" "}
-            {isWon ? "recovered" : "at stake"}
-          </p>
-        )}
-      </div>
-    </div>
   );
 }

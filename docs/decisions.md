@@ -1,6 +1,6 @@
-# Chase — decision log
+# Recoup: decision log
 
-Short records of the choices behind Chase. Add a new entry when a decision changes rather than editing the old one, so the reasoning history stays intact. The architecture sketch is [architecture.html](architecture.html).
+Short records of the choices behind Recoup (called Chase until D23). Add a new entry when a decision changes rather than editing the old one, so the reasoning history stays intact. The architecture sketch is [architecture.html](architecture.html).
 
 **Status key:** ✅ decided · 🕒 decided, built later · ❓ open
 
@@ -557,6 +557,15 @@ Code enforces this, not the prompt. `click` refuses a button whose words sound f
 **Never kept:** passwords, card numbers, social security numbers.
 
 **Alternatives:** a vector database (nothing to search: at most 100 short facts, and the agent reads them all); LangGraph's store (no end dates, no confirmations, and a second place to delete from); a memory file the agent rewrites itself (no source per fact, and one bad rewrite loses everything).
+
+## D45 · A case's details sit next to the conversation ✅
+*2026-12-24*
+
+**Decision:** a panel on the right of a case shows the money at stake, what's needed from you, what has happened and what's next. The bar above the chat, which held the agent's summary, is gone: it was far from where you answer, and it read like a note about you. While the agent's browser is open it takes the panel's place, and on a phone the details open from the top bar.
+
+**The agent fills it in** with `update_case_status`: a summary written to you, one thing it needs from you, and the amount. The amount is a column on the case (`amount_cents`), because the page used to guess it from the first dollar figure in the title and got it wrong when that was a rounded number. What's needed from you is only in the event log, and your next message clears it.
+
+**Alternatives:** joining the summary to the message box (closer to where you type, but it hides the money and the history).
 
 ## Open questions ❓
 - **LangSmith Deployment:** still the comparison milestone (M19).

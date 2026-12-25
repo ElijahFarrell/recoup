@@ -20,7 +20,7 @@ from .approvals import ApprovalAlreadyDecided, approval_to_dict, decide
 from .browser import BrowserError, KernelBrowser, NoPageOpen
 from .config import get_settings
 from .connectors import ConnectorError
-from .cases import open_case, set_case_mode
+from .cases import amount_at_stake, open_case, set_case_mode
 from .constants import (
     AgentMode,
     ApprovalStatus,
@@ -134,6 +134,7 @@ def case_to_dict(case: Case) -> dict[str, Any]:
         "agent_type": case.agent_type,
         "status": case.status,
         "summary": case.summary,
+        "amount_at_stake": amount_at_stake(case),
         "mode": case.mode,
         "created_at": case.created_at.isoformat() + "Z",
         "updated_at": case.updated_at.isoformat() + "Z",

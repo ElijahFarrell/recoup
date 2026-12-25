@@ -26,6 +26,8 @@ export type RecoupCase = {
   agent_type: CaseType;
   status: CaseStatus;
   summary: string;
+  // In dollars. Null until the agent knows it.
+  amount_at_stake: number | null;
   mode: AgentMode;
   created_at: string;
   updated_at: string;
@@ -112,7 +114,8 @@ type Approval = {
 type EventPayloads = {
   [EventKind.CaseCreated]: { title: string; agent_type?: CaseType };
   [EventKind.CaseSorted]: { title: string; agent_type: CaseType; other_cases: { id: string; title: string }[] };
-  [EventKind.CaseStatusChanged]: { status: CaseStatus; summary: string };
+  // The last two are missing on events from before the details panel.
+  [EventKind.CaseStatusChanged]: { status: CaseStatus; summary: string; needed_from_user?: string; amount_at_stake?: number | null };
   [EventKind.CaseModeChanged]: { mode: AgentMode; source: InputSource };
   [EventKind.InputReceived]: {
     inbox_id: number;

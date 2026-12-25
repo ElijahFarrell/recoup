@@ -49,6 +49,8 @@ export type CaseDigest = {
   summary: string;
   agentStatus: AgentStatus;
   amountAtStake: number | null;
+  // What the agent asked you to tell or send it, or "" when nothing. Your answer clears it.
+  neededFromYou: string;
   pendingApprovals: PendingApproval[];
   approvalOutcomes: Record<string, ApprovalOutcome>;
   pendingSteps: PendingStep[];
@@ -69,6 +71,8 @@ export function digestCase(recoupCase: RecoupCase, events: RecoupEvent[]): CaseD
   const scheduledFollowUps = new Map<number, FollowUp>();
   const unfinishedInputIds = new Set<number>();
   let latestStatusEvent: { status: CaseStatus; summary: string; at: string } | null = null;
+  let loggedAmount: number | null = null;
+  let neededFromYou = "";
   let isRunning = false;
   let hasUsedBrowser = false;
   let hasLatestRunUsedBrowser = false;
@@ -82,11 +86,16 @@ export function digestCase(recoupCase: RecoupCase, events: RecoupEvent[]): CaseD
     switch (event.kind) {
       case EventKind.CaseStatusChanged:
         latestStatusEvent = { ...event.payload, at: event.created_at };
+        loggedAmount = event.payload.amount_at_stake ?? loggedAmount;
+        neededFromYou = event.payload.needed_from_user ?? "";
         break;
       case EventKind.InputReceived: {
         const input = event.payload;
         unfinishedInputIds.add(input.inbox_id);
-        if (input.kind === InputKind.Message) firstMessageText ??= input.text;
+        if (input.kind === InputKind.Message) {
+          firstMessageText ??= input.text;
+          neededFromYou = "";
+        }
         if (input.kind === InputKind.EmailReceived) lastEmailReceivedSeq = event.seq;
         if (input.kind === InputKind.TimerFired && input.timer_id !== undefined) scheduledFollowUps.delete(input.timer_id);
         break;
@@ -171,11 +180,13 @@ export function digestCase(recoupCase: RecoupCase, events: RecoupEvent[]): CaseD
   const nextFollowUp = [...scheduledFollowUps.values()].sort((first, second) => first.dueAt.localeCompare(second.dueAt))[0] ?? null;
 
   // A finished case has nothing left for the user to do.
-  const pendingSteps = FINISHED_CASE_STATUSES.has(caseStatus) ? [] : [...unansweredSteps.values()];
+  const isFinished = FINISHED_CASE_STATUSES.has(caseStatus);
+  const pendingSteps = isFinished ? [] : [...unansweredSteps.values()];
+  if (isFinished) neededFromYou = "";
 
   const agentStatus = deriveAgentStatus({
     caseStatus,
-    needsUser: pendingApprovals.size > 0 || pendingSteps.length > 0,
+    needsUser: pendingApprovals.size > 0 || pendingSteps.length > 0 || (neededFromYou !== "" && !isRunning),
     isRunning,
     lastRunFailed,
     hasQueuedInput: unfinishedInputIds.size > 0,
@@ -188,7 +199,9 @@ export function digestCase(recoupCase: RecoupCase, events: RecoupEvent[]): CaseD
     caseStatus,
     summary,
     agentStatus,
-    amountAtStake: firstDollarAmount(recoupCase.title) ?? firstDollarAmount(firstMessageText),
+    neededFromYou,
+    // Older cases have no amount of their own until their agent runs again.
+    amountAtStake: loggedAmount ?? recoupCase.amount_at_stake ?? firstDollarAmount(recoupCase.title) ?? firstDollarAmount(firstMessageText),
     pendingApprovals: [...pendingApprovals.values()],
     approvalOutcomes,
     pendingSteps,

@@ -7,9 +7,11 @@ from sqlalchemy import select
 
 from recoup.api import create_app
 from recoup.cli import _parse_sse
+from recoup.constants import EventKind
 from recoup.db import utc_now
+from recoup.events import load_events_after
 from recoup.models import Approval, OutboxMessage, Timer
-from recoup.testing import reply, tool_call
+from recoup.testing import make_case, reply, tool_call
 from recoup.timers import fire_due_timers
 
 DISPUTE_EMAIL = {
@@ -118,3 +120,17 @@ def test_inbound_email_becomes_a_case_input(database, make_worker):
 
     kinds_and_sources = [(event["kind"], event["payload"].get("source")) for event in stream_events(client, case["id"])]
     assert ("input.received", "email") in kinds_and_sources
+
+
+def test_the_agent_records_the_real_amount_and_what_it_needs_from_you(database, make_worker):
+    case_id = make_case(database, title="Starz charged me $60", first_message="help")
+    status = {"status": "needs_attention", "summary": "Cancelled. The form didn't work."}
+    make_worker([
+        tool_call("update_case_status", status | {"needed_from_user": "The email on your account.", "amount_at_stake": 69.99}, "s1"),
+        tool_call("update_case_status", status, "s2"), reply("ok"),
+    ]).run_until_idle()
+    client = TestClient(create_app(database))
+    assert client.get(f"/cases/{case_id}").json()["amount_at_stake"] == 69.99
+    first, second = [event["payload"] for event in load_events_after(database, case_id, 0) if event["kind"] == EventKind.CASE_STATUS_CHANGED]
+    assert (first["needed_from_user"], first["amount_at_stake"]) == ("The email on your account.", 69.99)
+    assert (second["needed_from_user"], second["amount_at_stake"]) == ("", 69.99)  # an amount left out stays

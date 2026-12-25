@@ -1,16 +1,30 @@
 # Recoup
 
-A durable case manager that wins back refunds, billing errors and disputes for weeks, and asks before it speaks for you.
+An agent that gets your money back, and keeps at it for weeks.
 
-You open a case ("Starz charged me for another year"). Recoup works out what kind of problem it is, drafts the email, waits for your approval, sends it, schedules a follow-up in 10 days, notices when the reply arrives, and keeps going until the money's back. A case can stay open for weeks without any process waiting on it.
+**[Open the app](https://recoup-virid.vercel.app)** · [How it works](#architecture) · [Why it's built that way](docs/decisions.md)
 
-Built on [Deep Agents](https://github.com/langchain-ai/deepagents) and LangGraph. It's a learning project for persistent agents, with these goals:
-- runs that survive crashes;
-- an event log you can stream and reconnect to;
-- several interfaces on one case;
-- approvals that stay pending for days;
-- timers;
-- exactly-once side effects.
+![Recoup's landing page](docs/images/landing.png)
+
+You say what went wrong: a dentist charged you twice, a forgotten subscription renewed, a refund never came. Recoup works out what kind of problem it is, writes to the company, waits for your OK, sends it, and follows up until there's an answer. Nothing goes out before you approve it.
+
+![A drafted email waiting for approval, with the case's details next to it](docs/images/approval.png)
+
+## Why it's interesting
+
+A chat agent lives for one request. A case lives for weeks: approvals wait for days, companies answer whenever they like, and servers restart in between. Most of this repo is about making an agent survive that.
+
+- **Kill a worker mid-run and the case carries on.** Workers lease a case, send heartbeats and carry a fencing token, so another one takes over from the last checkpoint and the old one can't write any more. [leases.py](src/recoup/leases.py)
+- **A retry doesn't act twice.** Emails, timers and events are written under a key made from the tool call, so a replayed step finds its own earlier write. [outbox.py](src/recoup/outbox.py)
+- **An approval can wait for days** and holds no process open. The paused run is a checkpoint and a row, and whichever worker is free resumes it. [approvals.py](src/recoup/approvals.py)
+- **Permission is checked where the action happens.** The agent can't talk its way past your approval: `send_email` looks for it in the database. An eval caught a run where the pause alone wasn't enough. [D44](docs/decisions.md)
+- **Memory has a source.** What you typed is saved. What the agent read in an email waits for your yes. Facts go stale, and old ones are checked with you before they're used. [memory.py](src/recoup/memory.py)
+- **The event log is the UI.** Every screen streams it, and reconnecting picks up from the last event. [events.py](src/recoup/events.py)
+- **Graded on 67 simulated cases** with the real model, a simulated mailbox and a clock that skips weeks ahead. [evals/](evals/README.md)
+
+![What Recoup remembers, where each fact came from, and when it was confirmed](docs/images/memory.png)
+
+Built on [Deep Agents](https://github.com/langchain-ai/deepagents) and LangGraph, with FastAPI, Postgres and Next.js. It started as a way to learn how persistent agents work, and [docs/milestones.md](docs/milestones.md) has the failing tests it grew from. Signing in to the app is by invitation for now, but it runs on your own machine with one model key.
 
 ## Architecture
 
@@ -36,9 +50,11 @@ Built on [Deep Agents](https://github.com/langchain-ai/deepagents) and LangGraph
 - **It remembers you, not just the case.** Lasting facts (your insurer, an account number) are shared by all your cases. The agent saves only what you wrote yourself; anything it read elsewhere needs your yes, and old facts are checked with you before they go in an email.
 - **The event log is the product's spine.** Every interface streams it over SSE, using `seq` as the event id, and it's the case's audit trail.
 
-See [docs/architecture.html](docs/architecture.html) for the full sketch, including what happens when a worker crashes. See [docs/decisions.md](docs/decisions.md) for why each piece is what it is.
+[docs/architecture.html](docs/architecture.html) has the full sketch, including what happens when a worker crashes (download it and open it in a browser). [docs/decisions.md](docs/decisions.md) has the reasons.
 
-## Quick start
+## Run it yourself
+
+You need Python 3.12 with [uv](https://docs.astral.sh/uv/), and Node for the web app. Without the optional keys, sending is fake and there is no login, so it's safe to play with.
 
 ```bash
 uv sync
@@ -98,7 +114,7 @@ After those come a `kill -9` chaos script, WorkOS, matching replies to cases and
 
 ## Deploying
 
-It runs on Vercel, behind Vercel's own login (see D29 in [docs/decisions.md](docs/decisions.md)).
+It runs on Vercel: the web app and the API as two services, with Postgres on Neon and sign-in through WorkOS (D29 and later in [docs/decisions.md](docs/decisions.md)).
 
 Pushing to `main` deploys it once CI passes. The build applies new migrations (D39).
 
@@ -128,6 +144,8 @@ src/recoup/
   inbox.py          per-case input queue                   ← milestone 10
   outbox.py         queue + relay for emails               ← milestones 4, 7
   approvals.py      parked runs waiting on a human         ← milestone 8
+  memory.py         what it remembers about you, and the rules for it
+  playbooks.py      how each kind of case is handled, and your own versions
   timers.py         durable follow-ups                     ← milestone 9
   events.py         append-only event log                  ← milestone 6
   live_reply.py     the reply being written right now, for streaming
@@ -138,7 +156,7 @@ src/recoup/
 alembic/            migrations
 web/                Next.js UI, built from shadcn/ui components
 tests/              offline tests; tests/milestones/ is yours
-evals/              43 simulated cases graded with the real model (see evals/README.md)
+evals/              67 simulated cases graded with the real model (see evals/README.md)
 langgraph.json      for the LangSmith Deployment milestone
 ```
 

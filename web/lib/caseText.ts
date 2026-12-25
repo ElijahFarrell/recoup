@@ -17,8 +17,7 @@ export function titleFromDescription(description: string, fallback = ""): string
 
 const DOLLAR_AMOUNT = /\$\s?(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?/;
 
-// The first dollar amount the user mentioned, if any. A stand-in until cases carry an amount
-// of their own (see BACKEND_REQUESTS.md).
+// The first dollar amount the user mentioned, if any. A stand-in until the agent has recorded the real one.
 export function firstDollarAmount(text: string | undefined): number | null {
   const match = text ? DOLLAR_AMOUNT.exec(text) : null;
   if (!match) return null;

@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "A durable case manager that gets your money back"
 readme = "README.md"
 authors = [
-    { name = "ElijahFarrell", email = "elijahf7302@gmail.com" }
+    { name = "Elijah Farrell" }
 ]
 requires-python = ">=3.12"
 dependencies = [
