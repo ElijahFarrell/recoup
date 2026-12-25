@@ -45,6 +45,77 @@
     --radius-2xl: calc(var(--radius) * 1.8);
     --radius-3xl: calc(var(--radius) * 2.2);
     --radius-4xl: calc(var(--radius) * 2.6);
+
+    /* The landing page: a printed receipt on carbon-paper blue. The same in light and dark mode. */
+    --font-poster: var(--font-archivo);
+    --font-receipt: var(--font-plex-mono);
+    --color-carbon: #2436c9;
+    --color-carbon-deep: #1a2796;
+    --color-carbon-slot: #101a66;
+    --color-carbon-pale: #dfe4ff;
+    --color-receipt: #fbfbfd;
+    --color-ink: #23264a;
+    --color-ink-soft: #5c6086;
+    --color-stamp: #d6306b;
+}
+
+/* Heavy and narrow, like a printed poster. */
+@utility poster-type {
+  font-stretch: 78%;
+  font-weight: 850;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+@utility receipt-paper {
+  --tooth: 8px;
+  line-height: 1.8;
+  mask:
+    linear-gradient(#000 0 0) 0 0 / 100% calc(100% - var(--tooth)) no-repeat,
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% 100% / 16px var(--tooth) repeat-x;
+}
+
+@utility torn-edge {
+  &::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 -1px;
+    height: 10px;
+    background: conic-gradient(from 135deg at top, #0000, var(--color-receipt) 1deg 89deg, #0000 90deg) 50% 0 / 20px 10px repeat-x;
+  }
+}
+
+/* One more line comes out of the printer, and the paper grows with it. */
+@keyframes print-line {
+  from {
+    height: 0;
+    opacity: 0;
+  }
+  to {
+    height: 1.8em;
+  }
+}
+
+@keyframes print-block {
+  from {
+    opacity: 0;
+  }
+}
+
+@utility print-line {
+  height: 1.8em;
+  white-space: nowrap;
+  animation: print-line 0.12s steps(3) backwards;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@utility print-block {
+  animation: print-block 0.1s linear backwards;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
 }
 
 :root {

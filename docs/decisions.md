@@ -524,5 +524,16 @@ Code enforces this, not the prompt. `click` refuses a button whose words sound f
 
 **Not chosen:** adding your own notes under our text. Our updates would keep reaching you, but two sets of instructions can contradict each other, and the model would have to pick.
 
+## D43 · Visitors see a landing page at / ✅
+*2026-12-24*
+
+**Decision:** without a login cookie, `/` shows the landing page (`/welcome`, `components/landing/`). With one, it shows the app. A rewrite in `next.config.ts` picks, so both stay static files and nobody sees the wrong one flash by first. The cookie being there only chooses a page; the API still checks every request.
+
+**Any other address** still asks you to sign in and brings you back to it, and so does a sign-in that failed.
+
+**What you type in the last box** is saved as the new case form's own draft in your browser, so it's waiting after you sign in. Nothing is sent before that.
+
+**Copy rules:** say "you", say what happens in everyday words, and lead with who's in charge. No promises that it always works, no invented numbers or reviews, and the examples are marked as examples.
+
 ## Open questions ❓
 - **LangSmith Deployment:** still the comparison milestone (M19).
