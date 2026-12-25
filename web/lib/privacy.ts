@@ -38,21 +38,16 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
     title: "Medical bills and health information",
     paragraphs: [
       "A medical bill can show where you were treated and what for. Recoup only has that if you attach it, write it, or connect an account it's in, and it uses it only to work on your case.",
-      "It goes to the companies below that run Recoup, and into the emails you approve, to whoever they're addressed to. To nobody else. Deleting the case deletes it.",
+      "It goes to the third-party providers Recoup runs on, and into the emails you approve, to whoever they're addressed to. To nobody else. Deleting the case deletes it.",
       "Recoup isn't a doctor's office or an insurer, so the US health privacy law HIPAA doesn't cover what you share here.",
     ],
   },
   {
     id: "others",
     title: "Who else handles it",
-    paragraphs: ["Recoup runs on these services. Each one gets only what its part needs."],
-    points: [
-      { name: "Vercel and Neon", text: "run the app and hold the database, which is encrypted on disk." },
-      { name: "AI companies, through Vercel", text: "read your case to write its next step. Only ones that keep nothing afterwards are used." },
-      { name: "WorkOS", text: "handles signing in." },
-      { name: "Composio", text: "connects your email, files and calendar, and holds the permission you gave." },
-      { name: "Kernel", text: "runs the browser Recoup uses on websites, and keeps you signed in there. You can clear that in Settings." },
-      { name: "Slack", text: "only if you connect it. Messages about your cases are then in your Slack too." },
+    paragraphs: [
+      "Recoup uses third-party providers for hosting, signing in, connecting your accounts, browsing websites and AI. Each one gets only what its part needs.",
+      "The AI providers read your case to write its next step, and only ones that keep nothing afterwards are used.",
     ],
   },
   {
