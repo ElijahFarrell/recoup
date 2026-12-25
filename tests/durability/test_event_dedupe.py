@@ -1,4 +1,4 @@
-"""Milestone 6: a replayed step doesn't write its events twice."""
+"""A replayed step doesn't write its events twice."""
 
 from sqlalchemy import func, select
 

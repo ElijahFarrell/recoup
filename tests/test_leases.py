@@ -1,6 +1,6 @@
 """Leases end to end: the background heartbeat, and a worker that loses its case mid-run.
 
-The unit-level rules (expiry, heartbeat, fencing) are in tests/milestones/test_m01-m03.
+The unit-level rules (expiry, heartbeat, fencing) are in tests/durability/.
 """
 
 import time

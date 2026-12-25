@@ -1,5 +1,5 @@
 {
-  "$comment": "For the LangSmith Deployment comparison milestone. Not used by the local runtime.",
+  "$comment": "For running the agent on LangSmith Deployment. Not used by the local runtime.",
   "dependencies": ["."],
   "graphs": {
     "recoup": "./src/recoup/agent/graph.py:make_graph"

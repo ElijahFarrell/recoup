@@ -9,7 +9,7 @@ import { caseEventsQueryOptions } from "./caseEventsQuery";
 
 // The home page has no single stream to follow (SSE is per case, and browsers allow only ~6
 // open connections per host), so it polls: the case list, plus each case's new events since
-// the last seq it holds. A cross-case stream would replace this (see BACKEND_REQUESTS.md).
+// the last seq it holds. A cross-case stream would replace this.
 const OPEN_CASE_POLL_MS = 4_000;
 const FINISHED_CASE_POLL_MS = 60_000;
 const EMPTY_CASES: RecoupCase[] = [];

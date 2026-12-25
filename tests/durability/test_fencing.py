@@ -1,4 +1,4 @@
-"""Milestone 3: a worker that lost its lease (a zombie) can't write anything.
+"""A worker that lost its lease (a zombie) can't write anything.
 
 The classic case: W1 freezes in a long GC pause, its lease expires, W2 takes over, then
 W1 wakes up and carries on as if nothing happened.

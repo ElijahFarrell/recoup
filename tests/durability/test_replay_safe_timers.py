@@ -1,4 +1,4 @@
-"""Milestone 9: a replayed schedule_follow_up step schedules one timer, not two."""
+"""A replayed schedule_follow_up step schedules one timer, not two."""
 
 from datetime import timedelta
 

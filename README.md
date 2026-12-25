@@ -2,7 +2,7 @@
 
 An agent that gets your money back, and keeps at it for weeks.
 
-**[Open the app](https://recoup-virid.vercel.app)** · [How it works](#architecture) · [Why it's built that way](docs/decisions.md)
+**[Open the app](https://recoup-virid.vercel.app)** · [How it works](#architecture)
 
 ![Recoup's landing page](docs/images/landing.png)
 
@@ -17,14 +17,14 @@ A chat agent lives for one request. A case lives for weeks: approvals wait for d
 - **Kill a worker mid-run and the case carries on.** Workers lease a case, send heartbeats and carry a fencing token, so another one takes over from the last checkpoint and the old one can't write any more. [leases.py](src/recoup/leases.py)
 - **A retry doesn't act twice.** Emails, timers and events are written under a key made from the tool call, so a replayed step finds its own earlier write. [outbox.py](src/recoup/outbox.py)
 - **An approval can wait for days** and holds no process open. The paused run is a checkpoint and a row, and whichever worker is free resumes it. [approvals.py](src/recoup/approvals.py)
-- **Permission is checked where the action happens.** The agent can't talk its way past your approval: `send_email` looks for it in the database. An eval caught a run where the pause alone wasn't enough. [D44](docs/decisions.md)
+- **Permission is checked where the action happens.** The agent can't talk its way past your approval: `send_email` looks for it in the database. An eval caught a run where the pause alone wasn't enough. [tools.py](src/recoup/agent/tools.py)
 - **Memory has a source.** What you typed is saved. What the agent read in an email waits for your yes. Facts go stale, and old ones are checked with you before they're used. [memory.py](src/recoup/memory.py)
 - **The event log is the UI.** Every screen streams it, and reconnecting picks up from the last event. [events.py](src/recoup/events.py)
 - **Graded on 67 simulated cases** with the real model, a simulated mailbox and a clock that skips weeks ahead. [evals/](evals/README.md)
 
 ![What Recoup remembers, where each fact came from, and when it was confirmed](docs/images/memory.png)
 
-Built on [Deep Agents](https://github.com/langchain-ai/deepagents) and LangGraph, with FastAPI, Postgres and Next.js. It started as a way to learn how persistent agents work, and [docs/milestones.md](docs/milestones.md) has the failing tests it grew from. Signing in to the app is by invitation for now, but it runs on your own machine with one model key.
+Built on [Deep Agents](https://github.com/langchain-ai/deepagents) and LangGraph, with FastAPI, Postgres and Next.js. The crash, retry and race cases each have a test in [tests/durability/](tests/durability). Signing in to the app is by invitation for now, but it runs on your own machine with one model key.
 
 ## Architecture
 
@@ -49,8 +49,6 @@ Built on [Deep Agents](https://github.com/langchain-ai/deepagents) and LangGraph
 - **The agent never sends anything itself.** `send_email` only queues an outbox row, keyed by the tool call id, after you approve (or straight away, on a case you gave full access). The relay sends it.
 - **It remembers you, not just the case.** Lasting facts (your insurer, an account number) are shared by all your cases. The agent saves only what you wrote yourself; anything it read elsewhere needs your yes, and old facts are checked with you before they go in an email.
 - **The event log is the product's spine.** Every interface streams it over SSE, using `seq` as the event id, and it's the case's audit trail.
-
-[docs/architecture.html](docs/architecture.html) has the full sketch, including what happens when a worker crashes (download it and open it in a browser). [docs/decisions.md](docs/decisions.md) has the reasons.
 
 ## Run it yourself
 
@@ -91,32 +89,14 @@ Open the same case in the browser and in `recoup watch` at once. Approve it from
 Everything runs offline. A scripted fake model stands in for Claude, so no API key is needed.
 
 ```bash
-uv run pytest                 # everything, including the graduated milestones
-uv run pytest -m milestone    # milestones still in progress (none right now)
+uv run pytest
 ```
-
-## Build it yourself
-
-[docs/milestones.md](docs/milestones.md) has the list. Each milestone started as a red test; M1–M10 are done:
-
-1. lease expiry
-2. heartbeats
-3. fencing tokens
-4. idempotent outbox
-5. resume after crash
-6. event dedupe
-7. relay retries
-8. approval races
-9. replay-safe timers
-10. poison inputs
-
-After those come a `kill -9` chaos script, WorkOS, matching replies to cases and the LangSmith Deployment comparison.
 
 ## Deploying
 
-It runs on Vercel: the web app and the API as two services, with Postgres on Neon and sign-in through WorkOS (D29 and later in [docs/decisions.md](docs/decisions.md)).
+It runs on Vercel: the web app and the API as two services, with Postgres on Neon and sign-in through WorkOS.
 
-Pushing to `main` deploys it once CI passes. The build applies new migrations (D39).
+Pushing to `main` deploys it once CI passes. The build applies new migrations.
 
 ```bash
 npx vercel@latest logs --environment production --since 10m
@@ -140,14 +120,14 @@ src/recoup/
   browser.py        the agent's web browser, through Kernel
   runner.py         one input → one agent run → events / approvals
   agent/            the Deep Agent: prompt, tools, bill-auditor subagent, playbooks/
-  leases.py         claims, heartbeats, fencing            ← milestones 1-3
-  inbox.py          per-case input queue                   ← milestone 10
-  outbox.py         queue + relay for emails               ← milestones 4, 7
-  approvals.py      parked runs waiting on a human         ← milestone 8
+  leases.py         claims, heartbeats, fencing
+  inbox.py          per-case input queue
+  outbox.py         queue + relay for emails
+  approvals.py      parked runs waiting on a human
   memory.py         what it remembers about you, and the rules for it
   playbooks.py      how each kind of case is handled, and your own versions
-  timers.py         durable follow-ups                     ← milestone 9
-  events.py         append-only event log                  ← milestone 6
+  timers.py         durable follow-ups
+  events.py         append-only event log
   live_reply.py     the reply being written right now, for streaming
   email/            sending (EmailConnector interface + fake) and reading Gmail (mailbox.py)
   checkpointing.py  SQLite / Postgres checkpointer
@@ -155,9 +135,9 @@ src/recoup/
   testing.py        scripted fake model + helpers
 alembic/            migrations
 web/                Next.js UI, built from shadcn/ui components
-tests/              offline tests; tests/milestones/ is yours
+tests/              offline tests; durability/ has the crashes, retries and races
 evals/              67 simulated cases graded with the real model (see evals/README.md)
-langgraph.json      for the LangSmith Deployment milestone
+langgraph.json      for running the agent on LangSmith Deployment
 ```
 
 ## Configuration

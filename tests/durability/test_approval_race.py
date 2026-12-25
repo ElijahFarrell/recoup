@@ -1,4 +1,4 @@
-"""Milestone 8: approve on your phone while the CLI rejects; exactly one decision wins."""
+"""Approve on your phone while the CLI rejects; exactly one decision wins."""
 
 import pytest
 from sqlalchemy import func, select

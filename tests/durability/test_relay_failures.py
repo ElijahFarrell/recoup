@@ -1,4 +1,4 @@
-"""Milestone 7: the outbox relay survives provider errors, retries, and gives up visibly."""
+"""The outbox relay survives provider errors, retries, and gives up visibly."""
 
 from sqlalchemy import select
 

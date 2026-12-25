@@ -1,4 +1,4 @@
-"""Milestone 2: a long run keeps its lease alive, and finds out promptly if it lost it."""
+"""A long run keeps its lease alive, and finds out promptly if it lost it."""
 
 from datetime import timedelta
 

@@ -1,6 +1,6 @@
 # Evals
 
-Does the agent handle real cases well? These play 56 cases through the real system with the real model, then grade what it did.
+Does the agent handle real cases well? These play 67 cases through the real system with the real model, then grade what it did.
 
 ```bash
 uv run python -m evals                            # everything, 3 runs each (about a minute, roughly $0.35 on Haiku 5.5)

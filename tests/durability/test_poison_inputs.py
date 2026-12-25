@@ -1,4 +1,4 @@
-"""Milestone 10: a failing input backs off between retries, and gives up visibly."""
+"""A failing input backs off between retries, and gives up visibly."""
 
 from sqlalchemy import select
 

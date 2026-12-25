@@ -1,4 +1,4 @@
-"""Milestone 1: a crashed worker's case gets picked up again once its lease expires."""
+"""A crashed worker's case gets picked up again once its lease expires."""
 
 from datetime import timedelta
 

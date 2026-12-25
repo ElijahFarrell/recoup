@@ -43,6 +43,3 @@ dev = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]  # so tests can import evals/
-# Milestone tests describe what you'll build; they fail until you do. Run them with: uv run pytest -m milestone
-addopts = "-m 'not milestone'"
-markers = ["milestone: a build-it-yourself milestone (fails until implemented)"]

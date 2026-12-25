@@ -6,9 +6,9 @@ worker can pick up any case.
 
 `lease_version` is the fencing token: it goes up on every claim. A worker that lost its
 lease (crashed, or frozen long enough for the lease to expire) still holds the old
-version, and Milestone 3 makes every write it attempts with that version fail.
+version, and every write it attempts with that version fails.
 
-How the pieces fit (Milestones 1-3):
+How the pieces fit:
 - `claim_next_case` takes a case nobody holds *or* whose lease has expired (a dead worker
   stops heartbeating, so its lease runs out; no reaper process needed).
 - `LeaseKeeper` heartbeats on a background thread while the worker runs the agent, so one

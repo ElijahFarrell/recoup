@@ -1,4 +1,4 @@
-"""Milestone 5: after a crash mid-run, resume the run from its checkpoint; don't re-send the input."""
+"""After a crash mid-run, resume the run from its checkpoint; don't re-send the input."""
 
 from langchain_core.messages import HumanMessage
 

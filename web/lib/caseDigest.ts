@@ -2,7 +2,7 @@
 //
 // The event log is the source of truth: pending approvals are approval.requested events without
 // a matching approval.decided, scheduled follow-ups are timer.scheduled events whose timer hasn't
-// fired, and so on. Some of this would be cheaper as fields on the case (see BACKEND_REQUESTS.md).
+// fired, and so on. Some of this would be cheaper as fields on the case.
 
 import type { ActionRequest, RecoupCase, RecoupEvent, WordsFromMemory } from "./api";
 import { firstDollarAmount } from "./caseText";

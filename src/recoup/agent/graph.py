@@ -208,5 +208,5 @@ def build_agent(
 
 
 def make_graph():
-    """Entry point for langgraph.json (LangSmith Deployment comparison milestone)."""
+    """Entry point for langgraph.json (LangSmith Deployment)."""
     return build_agent()

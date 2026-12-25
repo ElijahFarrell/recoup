@@ -336,7 +336,7 @@ def create_app(
         @app.post("/webhooks/email", status_code=202)
         def inbound_email(user_id: CurrentUserId, body: InboundEmailRequest, database: DatabaseDependency) -> dict[str, Any]:
             """Pretend an email arrived. It believes whatever it's told, so it only exists on your own
-            machine. Milestone M16 replaces it with Gmail's own signed notifications."""
+            machine. The real thing would use Gmail's own signed notifications."""
             with database.transaction() as session:
                 load_case(session, user_id, body.case_id)
                 item = enqueue_input(

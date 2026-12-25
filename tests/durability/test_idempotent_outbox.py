@@ -1,4 +1,4 @@
-"""Milestone 4: a replayed send_email step queues the email once, not twice."""
+"""A replayed send_email step queues the email once, not twice."""
 
 from sqlalchemy import func, select
 
