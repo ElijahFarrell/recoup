@@ -7,7 +7,7 @@ API makes itself is the email scan the user asks for, because they're waiting fo
 import asyncio
 from collections.abc import AsyncIterator
 from dataclasses import asdict
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from urllib.parse import quote
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
@@ -16,7 +16,6 @@ from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 
-from .agent.playbooks import default_playbooks
 from .approvals import ApprovalAlreadyDecided, approval_to_dict, decide
 from .browser import BrowserError, KernelBrowser, NoPageOpen
 from .config import get_settings
@@ -57,7 +56,12 @@ from .messages import receive_message
 from .models import Approval, Case, Finding
 from .orchestrator import Orchestrator
 from .people import cases_seen_by, personal_workspace_id
+from .playbooks import MAX_PLAYBOOK_CHARS, playbooks_of, reset_playbook, save_playbook
 from .steps import StepAlreadyFinished, UnknownStep, finish_step, open_steps
+
+
+# Every case type but "unsorted", which has no playbook.
+PlaybookType = Literal[CaseType.MEDICAL_BILL, CaseType.SUBSCRIPTION, CaseType.GENERAL]
 
 
 class CreateCaseRequest(BaseModel):
@@ -101,6 +105,10 @@ class FinishStepRequest(BaseModel):
 class DecideFindingRequest(BaseModel):
     decision: FindingDecision
     source: InputSource = InputSource.API
+
+
+class SavePlaybookRequest(BaseModel):
+    instructions: str = Field(min_length=1, max_length=MAX_PLAYBOOK_CHARS, description="Markdown. Replaces the whole text.")
 
 
 class InboundEmailRequest(BaseModel):
@@ -425,8 +433,20 @@ def create_app(
     # ---------- playbooks ----------
 
     @app.get("/playbooks")
-    def list_playbooks() -> list[dict[str, str]]:
-        return [asdict(playbook) for playbook in default_playbooks()]
+    def list_playbooks(user_id: CurrentUserId, database: DatabaseDependency) -> list[dict[str, Any]]:
+        with database.transaction() as session:
+            return [asdict(playbook) for playbook in playbooks_of(session, personal_workspace_id(user_id))]
+
+    @app.put("/playbooks/{case_type}")
+    def edit_playbook(user_id: CurrentUserId, case_type: PlaybookType, body: SavePlaybookRequest, database: DatabaseDependency) -> dict[str, Any]:
+        """For cases that start from now on. Ones already running keep the text they started with."""
+        with database.transaction() as session:
+            return asdict(save_playbook(session, personal_workspace_id(user_id), case_type, body.instructions))
+
+    @app.delete("/playbooks/{case_type}")
+    def use_default_playbook(user_id: CurrentUserId, case_type: PlaybookType, database: DatabaseDependency) -> dict[str, Any]:
+        with database.transaction() as session:
+            return asdict(reset_playbook(session, personal_workspace_id(user_id), case_type))
 
     # ---------- what the email scan found ----------
 

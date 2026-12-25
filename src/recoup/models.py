@@ -58,6 +58,19 @@ class WorkspaceMember(Base):
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), primary_key=True, index=True)
 
 
+class EditedPlaybook(Base):
+    """A playbook a workspace rewrote. Without a row, they use ours (see playbooks.py)."""
+
+    __tablename__ = "edited_playbooks"
+
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), primary_key=True)
+    case_type: Mapped[str] = mapped_column(String(64), primary_key=True)
+    instructions: Mapped[str] = mapped_column(Text)
+    # Which text of ours they last saw, to tell them when ours has changed.
+    default_version: Mapped[str] = mapped_column(String(64))
+    updated_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
 class Case(Base):
     __tablename__ = "cases"
 

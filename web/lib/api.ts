@@ -44,7 +44,16 @@ export type Account = { name: string; email: string; can_sign_out: boolean };
 export type Connector = { name: ConnectorName; connected: boolean };
 
 // How the agent handles one kind of case. `instructions` is the Markdown the agent reads.
-export type Playbook = { case_type: CaseType; title: string; description: string; instructions: string };
+export type Playbook = {
+  case_type: CaseType;
+  title: string;
+  description: string;
+  instructions: string;
+  // You rewrote it, so it no longer follows ours.
+  is_edited: boolean;
+  // Ours has changed since you did.
+  has_newer_default: boolean;
+};
 
 // `available` is false when the server has no Composio key: nothing can be connected, and
 // approved emails are only recorded.
@@ -267,6 +276,9 @@ export const api = {
     request<{ sign_in_url: string }>(`/connectors/${name}/connect${caseId ? `?case_id=${caseId}` : ""}`, { method: "POST" }),
   disconnect: (name: ConnectorName) => request<void>(`/connectors/${name}`, { method: "DELETE" }),
   listPlaybooks: () => request<Playbook[]>("/playbooks"),
+  savePlaybook: (caseType: CaseType, instructions: string) =>
+    request<Playbook>(`/playbooks/${caseType}`, { method: "PUT", body: JSON.stringify({ instructions }) }),
+  resetPlaybook: (caseType: CaseType) => request<Playbook>(`/playbooks/${caseType}`, { method: "DELETE" }),
   listFindings: () => request<Finding[]>("/findings"),
   scanEmail: () => request<{ new_findings: number }>("/findings/scan", { method: "POST" }),
   decideFinding: (findingId: string, decision: FindingDecision) =>

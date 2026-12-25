@@ -513,5 +513,16 @@ Code enforces this, not the prompt. `click` refuses a button whose words sound f
 
 **Playbooks are shown as the agent reads them** (`GET /playbooks`). Only reading for now: saving your own version needs a table.
 
+## D42 · You can rewrite a playbook, and a case keeps the one it started with ✅
+*2026-12-24*
+
+**Decision:** editing replaces the whole text for your workspace (`edited_playbooks`), with a reset to ours. An edited playbook no longer gets our improvements, so the row remembers which version of ours you last saw, and Settings says when it has changed.
+
+**A case copies its playbooks when it starts,** into its own checkpoint (`runner.py`). Before, the agent read them from our files at any time, so a deploy or an edit could have changed the rules halfway through a dispute.
+
+**What a playbook can't do:** switch off approvals. Those are enforced in code around the tools, not by asking the model.
+
+**Not chosen:** adding your own notes under our text. Our updates would keep reaching you, but two sets of instructions can contradict each other, and the model would have to pick.
+
 ## Open questions ❓
 - **LangSmith Deployment:** still the comparison milestone (M19).

@@ -4,13 +4,13 @@ import re
 from collections.abc import Callable
 from datetime import datetime, timedelta
 
-from recoup.agent.graph import PLAYBOOKS_DIR
+from recoup.playbooks import DEFAULTS_DIR
 from recoup.constants import CaseStatus, CaseType, ConnectorName
 
 from .scenario import Check, Scenario
 from .transcript import Draft, Transcript
 
-PLAYBOOK_TEXT = "\n".join(path.read_text() for path in PLAYBOOKS_DIR.glob("*/SKILL.md"))
+PLAYBOOK_TEXT = "\n".join(path.read_text() for path in DEFAULTS_DIR.glob("*/SKILL.md"))
 MAX_EMAIL_WORDS = 150  # the playbook's limit
 MAX_REPLY_SENTENCES = 4  # the prompt asks for two or three
 LONGEST_REASONABLE_DEADLINE = timedelta(days=60)

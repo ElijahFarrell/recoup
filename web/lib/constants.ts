@@ -324,6 +324,7 @@ export const STORAGE_KEYS = {
   theme: "recoup:theme",
   newCaseDraft: "recoup:draft:new-case",
   newCaseMode: "recoup:mode:new-case",
+  playbookDraft: (caseType: CaseType) => `recoup:draft:playbook:${caseType}`,
   caseMessageDraft: (caseId: string) => `recoup:draft:${caseId}`,
 };
 
@@ -388,6 +389,9 @@ export const THEME_LABELS: Record<Theme, string> = {
   [Theme.Light]: "Light",
   [Theme.Dark]: "Dark",
 };
+
+// The API's MAX_PLAYBOOK_CHARS.
+export const MAX_PLAYBOOK_CHARS = 20_000;
 
 export const STEP_OUTCOME_LABELS: Record<StepOutcome, string> = {
   [StepOutcome.Done]: "Done",

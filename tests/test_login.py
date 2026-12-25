@@ -82,8 +82,10 @@ def test_nobody_reaches_someone_elses_data(app, database):
         "/cases/{case_id}/inputs": {"text": "send it"}, "/cases/{case_id}/mode": {"mode": "full_access"}, "/approvals/{approval_id}": {"decision": "approve"},
         "/cases/{case_id}/steps/{step_id}": {"outcome": "done"}, "/findings/{finding_id}": {"decision": "open"},
     }
+    # Playbooks are named by kind, not id: everyone has their own (tests/test_playbooks.py).
     # Deleting is silent about files that aren't yours; the file is checked below. Connector names aren't ids.
-    not_by_id = {("DELETE", "/files/{file_id}"), ("POST", "/connectors/{name}/connect"), ("DELETE", "/connectors/{name}")}
+    not_by_id = {("DELETE", "/files/{file_id}"), ("POST", "/connectors/{name}/connect"), ("DELETE", "/connectors/{name}"),
+                 ("PUT", "/playbooks/{case_type}"), ("DELETE", "/playbooks/{case_type}")}
     by_id = [(method, path) for method, path in all_routes(app) if "{" in path and (method, path) not in not_by_id]
     assert len(by_id) >= 9
     for method, path in by_id:

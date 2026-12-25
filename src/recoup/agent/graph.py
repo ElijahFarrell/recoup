@@ -8,7 +8,7 @@ from collections.abc import Callable
 from typing import Any
 
 from deepagents import SubAgent, create_deep_agent
-from deepagents.backends import CompositeBackend, FilesystemBackend, StateBackend
+from deepagents.backends import StateBackend
 from deepagents.middleware.filesystem import FilesystemPermission
 from langchain.agents.middleware import HumanInTheLoopMiddleware, ToolCallRequest
 from langchain_core.language_models import BaseChatModel
@@ -17,17 +17,16 @@ from ..config import get_settings
 from ..connectors import Connectors
 from ..constants import AgentMode, Decision
 from ..email.mailbox import Mailbox
+from ..playbooks import PLAYBOOKS_ROUTE
 from .attached_files import AttachedFiles
 from .browser_tools import Browser, make_browser_tools
 from .connector_tools import ConnectedToolsOnly, ask_to_connect, make_connector_tools, make_mailbox_tools
 from .model import resolve_model
-from .playbooks import PLAYBOOKS_DIR
 from .tools import CASE_TOOLS, RecoupContext, is_ready_to_send, send_email
 
 # Also marks which streamed tokens are the case agent's own rather than a subagent's.
 AGENT_NAME = "recoup-case-agent"
 
-PLAYBOOKS_ROUTE = "/playbooks/"
 
 SYSTEM_PROMPT = """\
 You are Recoup, a case manager who gets people's money back: billing errors, refunds that never
@@ -186,8 +185,8 @@ def build_agent(
         middleware=[ConnectedToolsOnly(), AttachedFiles(), ask_first],
         subagents=[BILL_AUDITOR, READER],
         skills=[PLAYBOOKS_ROUTE],
-        # The agent's own notes live in the checkpoint. Playbooks come from this folder, read-only.
-        backend=CompositeBackend(default=StateBackend(), routes={PLAYBOOKS_ROUTE: FilesystemBackend(root_dir=PLAYBOOKS_DIR)}),
+        # The agent's own notes live in the checkpoint. So do the case's playbooks, which it can only read.
+        backend=StateBackend(),
         permissions=[FilesystemPermission(operations=["write"], paths=[f"{PLAYBOOKS_ROUTE}**"], mode="deny")],
         context_schema=RecoupContext,
         checkpointer=checkpointer,

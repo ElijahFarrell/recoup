@@ -20,6 +20,7 @@ from .events import append_event
 from .leases import Claim, assert_lease_held
 from .live_reply import LiveReplyWriter, clear_live_reply
 from .models import Case, Event, InboxItem
+from .playbooks import PLAYBOOKS_ROUTE, playbook_files
 
 TOOL_RESULT_PREVIEW_CHARS = 600
 
@@ -51,6 +52,10 @@ def graph_input_for(item: InboxItem, state: StateSnapshot, case_type: CaseType, 
         # Deep Agents puts a pinned skill's text in the conversation, without a model call to read it.
         graph_input["pinned_skills"] = [PLAYBOOK_FOR_CASE_TYPE[case_type]]
     return graph_input
+
+
+def has_playbooks(state: StateSnapshot) -> bool:
+    return any(path.startswith(PLAYBOOKS_ROUTE) for path in state.values.get("files", {}))
 
 
 def unsaved_tool_results(state: StateSnapshot) -> list[BaseMessage]:
@@ -184,6 +189,9 @@ def run_input(
     case_type, case_mode = load_type_and_mode(database, claim.case_id)
     graph_input = None if resuming else graph_input_for(item, state, case_type, case_mode)
     is_new_turn = isinstance(graph_input, dict)
+    if is_new_turn and not has_playbooks(state):  # the case keeps this copy, whatever they edit later
+        with database.transaction() as session:
+            graph_input["files"] = playbook_files(session, session.get_one(Case, claim.case_id).workspace_id)
     if is_new_turn and _decision_was_carried_out(database, item):
         return
     mode = case_mode if is_new_turn else mode_to_finish_in(database, claim.case_id, case_mode)
