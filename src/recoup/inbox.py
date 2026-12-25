@@ -13,14 +13,16 @@ from sqlalchemy.orm import Session
 
 from .cases import set_case_status
 from .constants import ApprovalStatus, CaseStatus, EventKind, InboxStatus, InputKind, InputSource
-from .db import utc_now
+from .db import Database, utc_now
 from .events import append_event
 from .leases import Claim, assert_lease_held
-from .models import Approval, InboxItem
+from .models import Approval, Case, InboxItem
+from .spending import LimitReached, SpendingLimits, check_limits
 
 MAX_INPUT_ATTEMPTS = 3
 # Every input is an agent run, and runs cost money. Far above what a person needs in a day.
 MAX_INPUTS_PER_DAY = 100
+MAX_CASES_PER_DAY = 100
 FIRST_RETRY_DELAY = timedelta(seconds=30)  # then 60s, 120s, ...
 
 
@@ -45,6 +47,13 @@ def enqueue_input(
     session.flush()
     append_event(session, case_id, EventKind.INPUT_RECEIVED, {"inbox_id": item.id, "kind": kind, "source": source, **payload})
     return item
+
+
+def check_daily_cases(session: Session, owner_id: str) -> None:
+    """A case without a message costs nothing to run, but it does fill the database."""
+    since = utc_now() - timedelta(days=1)
+    if session.scalar(select(func.count()).where(Case.owner_id == owner_id, Case.created_at > since)) >= MAX_CASES_PER_DAY:
+        raise DailyLimitReached(owner_id)
 
 
 def _inputs_today(session: Session, author_id: str) -> int:
@@ -84,6 +93,37 @@ def hold_or_release_step_answers(session: Session, case_id: str) -> None:
         .where(InboxItem.case_id == case_id, InboxItem.kind == InputKind.STEP_FINISHED, InboxItem.status == before)
         .values(status=after)
     )
+
+
+def pause_input(session: Session, inbox_id: int, reached: LimitReached, claim: Claim | None) -> None:
+    """Stop here until there's money again. This isn't a failed attempt.
+
+    The run stays half done at its last checkpoint, so nothing else may run on the case before it:
+    a case with a paused input can't be claimed (leases.claim_next_case).
+    """
+    assert_lease_held(session, claim)
+    item = session.get_one(InboxItem, inbox_id)
+    item.status = InboxStatus.PAUSED
+    append_event(
+        session, item.case_id, EventKind.RUN_PAUSED,
+        {"inbox_id": item.id, "limit": reached.limit, "renews_at": reached.renews_at.isoformat() + "Z"},
+    )
+
+
+def resume_paused_inputs(database: Database, limits: SpendingLimits | None) -> None:
+    """Put paused inputs back in the queue for everyone who can spend again."""
+    with database.transaction() as session:
+        is_paused = InboxItem.status == InboxStatus.PAUSED
+        for owner_id in session.scalars(select(Case.owner_id).distinct().join(InboxItem, InboxItem.case_id == Case.id).where(is_paused)).all():
+            try:
+                check_limits(session, owner_id, limits)
+            except LimitReached:
+                continue
+            owned_cases = select(Case.id).where(Case.owner_id == owner_id)
+            session.execute(
+                update(InboxItem).where(is_paused, InboxItem.case_id.in_(owned_cases))
+                .values(status=InboxStatus.PENDING).execution_options(synchronize_session=False)
+            )
 
 
 def mark_input_failed(session: Session, inbox_id: int, error: str, claim: Claim | None) -> None:

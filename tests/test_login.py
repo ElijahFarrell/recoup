@@ -13,7 +13,7 @@ import recoup.inbox
 import recoup.login
 from recoup.api import create_app
 from recoup.config import get_settings
-from recoup.login import LoginUnavailable, NotInvited, Session, SignedIn, WorkOSLogin
+from recoup.login import LoginFailed, LoginUnavailable, Session, SignedIn, WorkOSLogin
 from recoup.login_api import OPEN_PATHS, SESSION_COOKIE
 from recoup.models import Approval, Case, Finding, InboxItem, RememberedFact
 from recoup.people import add_person, personal_workspace_id
@@ -29,8 +29,6 @@ class FakeLogin:
         return "https://workos.test/authorize", return_to
 
     def finish(self, *, code, state, attempt):
-        if code == "stranger":
-            raise NotInvited(code)
         return SignedIn(user_id=code, email=f"{code}@test", name=code, cookie=code, return_to=attempt)
 
     def check(self, cookie):
@@ -132,14 +130,6 @@ def test_signing_in_never_sends_you_to_another_site(app, elsewhere):
     assert client.get("/auth/callback", params={"code": ALEX, "state": "s"}).headers["location"] == f"{WEB_URL}/"
 
 
-def test_someone_not_invited_gets_no_session(app):
-    client = TestClient(app, follow_redirects=False, base_url=WEB_URL)
-    client.get("/auth/login")
-    refused = client.get("/auth/callback", params={"code": "stranger", "state": "s"})
-    assert refused.headers["location"] == f"{WEB_URL}/?sign_in_problem=not_invited"
-    assert SESSION_COOKIE not in client.cookies
-
-
 def test_a_renewed_session_reaches_the_browser_even_from_a_file_or_a_stream(app):
     alex = as_user(app, ALEX)
     file_id = alex.post("/files", params={"name": "a.txt"}, content=b"a").json()["id"]
@@ -205,7 +195,7 @@ def workos_login(workos_session=None) -> WorkOSLogin:
         load_sealed_session=lambda **_: workos_session,
         get_authorization_url_with_pkce=lambda **_: {"url": "https://workos.test", "state": "right", "code_verifier": "v"},
     ))
-    return WorkOSLogin(client, cookie_key=Fernet.generate_key().decode(), invited_emails=frozenset({"alex@test"}), web_url=WEB_URL)
+    return WorkOSLogin(client, cookie_key=Fernet.generate_key().decode(), web_url=WEB_URL)
 
 
 def test_a_session_is_renewed_when_its_token_ran_out():
@@ -218,8 +208,12 @@ def test_a_session_that_ended_or_was_never_real_is_refused():
     assert workos_login(FakeSession(Failure.INVALID_SESSION_COOKIE)).check("cookie") is None
 
 
-def test_taking_someone_off_the_list_locks_them_out():
-    assert workos_login(FakeSession(None, email="removed@test")).check("cookie") is None
+def test_an_email_nobody_verified_does_not_get_in():
+    """Otherwise anyone could sign up with the address of someone who has no spending limit."""
+    login = workos_login()
+    login.client.user_management.authenticate_with_code_pkce = lambda **_: SimpleNamespace(user=SimpleNamespace(id=ALEX, email="alex@test", email_verified=False))
+    with pytest.raises(LoginFailed):
+        login.finish(code="code", state="right", attempt=login.start("/")[1])
 
 
 def test_no_answer_from_workos_is_not_a_no():
@@ -231,5 +225,5 @@ def test_no_answer_from_workos_is_not_a_no():
 def test_only_the_browser_that_started_a_sign_in_can_finish_it(state, keep_cookie):
     login = workos_login()
     _, attempt = login.start("/")
-    with pytest.raises(recoup.login.LoginFailed):
+    with pytest.raises(LoginFailed):
         login.finish(code="code", state=state, attempt=attempt if keep_cookie else "")

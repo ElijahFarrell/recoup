@@ -2,6 +2,7 @@
 
 export const queryKeys = {
   account: ["account"] as const,
+  allowance: ["allowance"] as const,
   cases: ["cases"] as const,
   connectors: ["connectors"] as const,
   playbooks: ["playbooks"] as const,

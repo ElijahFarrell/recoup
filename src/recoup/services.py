@@ -1,6 +1,7 @@
 """Puts the pieces together from the settings, for the worker, the API and the Vercel app."""
 
 import os
+from functools import partial
 
 from fastapi import FastAPI
 from kernel import Kernel
@@ -18,6 +19,7 @@ from .email import EmailConnector, FakeEmailConnector, GmailConnector
 from .email.mailbox import Accounts, GmailMailbox
 from .login import WorkOSLogin
 from .orchestrator import Orchestrator
+from .spending import MODEL_PRICES, SpendingLimits, charge_for_browser
 from .worker import Worker
 
 COMPOSIO_KEY_ENV = "COMPOSIO_API_KEY"
@@ -33,9 +35,20 @@ def make_accounts() -> Accounts | None:
     return Accounts(connectors, GmailMailbox(connectors))
 
 
-def make_browser() -> KernelBrowser | None:
+def make_browser(database: Database, limits: SpendingLimits | None) -> KernelBrowser | None:
     """None without a Kernel key. Then the agent has no browser and gives the user steps instead."""
-    return KernelBrowser(Kernel()) if os.environ.get(KERNEL_KEY_ENV) else None
+    if not os.environ.get(KERNEL_KEY_ENV):
+        return None
+    return KernelBrowser(Kernel(), before_opening=partial(charge_for_browser, database, limits))
+
+
+def make_spending_limits(settings: Settings) -> SpendingLimits | None:
+    """None without a WorkOS key: on your own machine, you're the only one spending."""
+    if not os.environ.get(WORKOS_KEY_ENV):
+        return None
+    if settings.model.split(":", 1)[1] not in MODEL_PRICES:
+        raise RuntimeError(f"add the price of {settings.model} to spending.py: without it, nobody's limit would ever be reached")
+    return SpendingLimits(settings.person_monthly_dollars, settings.app_daily_dollars, settings.unlimited_emails)
 
 
 def make_login(settings: Settings) -> WorkOSLogin | None:
@@ -43,10 +56,9 @@ def make_login(settings: Settings) -> WorkOSLogin | None:
     api_key = os.environ.get(WORKOS_KEY_ENV)
     if not api_key:
         return None
-    invited = os.environ["INVITED_EMAILS"].split(",")
     return WorkOSLogin(
         WorkOSClient(api_key=api_key, client_id=os.environ["WORKOS_CLIENT_ID"]), cookie_key=os.environ["SESSION_COOKIE_KEY"],
-        invited_emails=frozenset(email.strip().lower() for email in invited if email.strip()), web_url=settings.web_url,
+        web_url=settings.web_url,
     )
 
 
@@ -56,16 +68,17 @@ def make_orchestrator(settings: Settings) -> Orchestrator:
 
 def make_worker(settings: Settings, database: Database, *, run_scheduler: bool = True) -> Worker:
     accounts = make_accounts()
+    limits = make_spending_limits(settings)
     connector: EmailConnector = GmailConnector(accounts.connectors) if accounts else FakeEmailConnector()
     graph = build_agent(
         checkpointer=make_checkpointer(settings.checkpoint_url),
         mailbox=accounts.mailbox if accounts else None,
         connectors=accounts.connectors if accounts else None,
-        browser=make_browser(),
+        browser=make_browser(database, limits),
     )
     worker = Worker(
         database=database, graph=graph, connector=connector, orchestrator=make_orchestrator(settings),
-        settings=settings, run_scheduler=run_scheduler,
+        spending_limits=limits, settings=settings, run_scheduler=run_scheduler,
     )
     if accounts:
         worker.find_connected = accounts.connectors.connected
@@ -74,4 +87,5 @@ def make_worker(settings: Settings, database: Database, *, run_scheduler: bool =
 
 def make_api() -> FastAPI:
     settings = get_settings()
-    return create_app(Database(settings.database_url), make_accounts(), make_orchestrator(settings), make_browser(), make_login(settings))
+    database, limits = Database(settings.database_url), make_spending_limits(settings)
+    return create_app(database, make_accounts(), make_orchestrator(settings), make_browser(database, limits), make_login(settings), limits)

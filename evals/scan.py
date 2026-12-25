@@ -43,7 +43,7 @@ def main() -> None:
     subjects = {email.message_id: email.subject for email in emails}
     orchestrator = Orchestrator(resolve_model(get_settings().model))
     with ThreadPoolExecutor(RUNS) as pool:
-        runs = list(pool.map(orchestrator.spot_charges, [emails] * RUNS))
+        runs = list(pool.map(orchestrator.spot_charges, [emails] * RUNS, [None] * RUNS))
     for number, charges in enumerate(runs, start=1):
         picked = {charge.message_id: charge.case_type for charge in charges}
         missed = [subjects[message_id] for message_id in expected.keys() - picked.keys()]

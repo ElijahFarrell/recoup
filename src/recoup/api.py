@@ -7,6 +7,7 @@ API makes itself is the email scan the user asks for, because they're waiting fo
 import asyncio
 from collections.abc import AsyncIterator
 from dataclasses import asdict
+from math import ceil
 from typing import Annotated, Any, Literal
 from urllib.parse import quote
 
@@ -22,6 +23,7 @@ from .config import get_settings
 from .connectors import ConnectorError
 from .cases import amount_at_stake, open_case, set_case_mode
 from .constants import (
+    LIMIT_REACHED_TEXT,
     AgentMode,
     ApprovalStatus,
     CaseType,
@@ -48,7 +50,7 @@ from .files import (
     load_file,
     store_file,
 )
-from .inbox import DailyLimitReached, enqueue_input
+from .inbox import DailyLimitReached, check_daily_cases, enqueue_input
 from .live_reply import live_reply_event, load_live_reply
 from .login import Login
 from .login_api import CurrentUserId, add_login
@@ -58,8 +60,12 @@ from .models import Approval, Case, Finding, RememberedFact
 from .orchestrator import Orchestrator
 from .people import cases_seen_by, personal_workspace_id
 from .playbooks import MAX_PLAYBOOK_CHARS, playbooks_of, reset_playbook, save_playbook
+from .spending import MICROS_PER_DOLLAR, LimitReached, SpendingLimits, is_unlimited, spent_this_month, start_of_next_month
 from .steps import StepAlreadyFinished, UnknownStep, finish_step, open_steps
 
+
+# Room for a long email thread pasted in.
+MAX_MESSAGE_CHARS = 50_000
 
 # Every case type but "unsorted", which has no playbook.
 PlaybookType = Literal[CaseType.MEDICAL_BILL, CaseType.SUBSCRIPTION, CaseType.GENERAL]
@@ -67,7 +73,7 @@ PlaybookType = Literal[CaseType.MEDICAL_BILL, CaseType.SUBSCRIPTION, CaseType.GE
 
 class CreateCaseRequest(BaseModel):
     title: str = Field(min_length=1, max_length=200)
-    details: str = Field(default="", description="What happened, in the user's words. Becomes the case's first input.")
+    details: str = Field(default="", max_length=MAX_MESSAGE_CHARS, description="What happened, in the user's words. Becomes the case's first input.")
     file_ids: list[str] = Field(default=[], max_length=MAX_FILES_PER_MESSAGE, description="Uploads to include with the details.")
     agent_type: CaseType = Field(default=CaseType.UNSORTED, description="Unsorted: the orchestrator picks a type.")
     mode: AgentMode = Field(default=AgentMode.AUTO, description="What the agent may do without asking.")
@@ -75,7 +81,7 @@ class CreateCaseRequest(BaseModel):
 
 
 class CaseInputRequest(BaseModel):
-    text: str = ""
+    text: str = Field(default="", max_length=MAX_MESSAGE_CHARS)
     file_ids: list[str] = Field(default=[], max_length=MAX_FILES_PER_MESSAGE)
     source: InputSource = InputSource.API
 
@@ -156,10 +162,10 @@ def finding_to_dict(finding: Finding) -> dict[str, Any]:
 
 def create_app(
     database: Database | None = None, accounts: Accounts | None = None, orchestrator: Orchestrator | None = None,
-    browser: KernelBrowser | None = None, login: Login | None = None,
+    browser: KernelBrowser | None = None, login: Login | None = None, limits: SpendingLimits | None = None,
 ) -> FastAPI:
     """Without `accounts` (no Composio key) there is nothing to connect or scan, and without `browser`
-    (no Kernel key) nothing to look at. The API says so. Without `login`, everyone is the dev user."""
+    (no Kernel key) nothing to look at. The API says so. Without `login`, everyone is the dev user, and without `limits` nobody runs out."""
     settings = get_settings()
     app = FastAPI(title="Recoup API")
     app.state.database = database or Database(settings.database_url)
@@ -185,6 +191,10 @@ def create_app(
     def daily_limit_reached(_request: Request, _error: DailyLimitReached) -> JSONResponse:
         return JSONResponse({"detail": "That's the limit for one day. Try again tomorrow."}, status_code=429)
 
+    @app.exception_handler(LimitReached)
+    def limit_reached(_request: Request, error: LimitReached) -> JSONResponse:
+        return JSONResponse({"detail": LIMIT_REACHED_TEXT[error.limit]}, status_code=429)
+
     @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
@@ -192,6 +202,7 @@ def create_app(
     @app.post("/cases", status_code=201)
     def create_case(user_id: CurrentUserId, body: CreateCaseRequest, database: DatabaseDependency) -> dict[str, Any]:
         with database.transaction() as session:
+            check_daily_cases(session, user_id)
             has_message = body.details.strip() or body.file_ids
             first_message = {"text": body.details, "files": attach_files(session, user_id, body.file_ids)} if has_message else None
             case = open_case(
@@ -401,6 +412,18 @@ def create_app(
     def forget_browser_logins(user_id: CurrentUserId, browser: BrowserDependency) -> None:
         browser.forget_logins(user_id)
 
+    # ---------- the free allowance ----------
+
+    @app.get("/allowance")
+    def get_allowance(user_id: CurrentUserId, database: DatabaseDependency) -> dict[str, Any]:
+        """How much of this month's allowance is used. `used_percent` is null for someone without a limit."""
+        with database.transaction() as session:
+            if limits is None or is_unlimited(session, user_id, limits):
+                used_percent = None
+            else:
+                used_percent = min(100, ceil(spent_this_month(session, user_id) / (limits.person_monthly_dollars * MICROS_PER_DOLLAR) * 100))
+        return {"used_percent": used_percent, "renews_at": start_of_next_month().isoformat() + "Z"}
+
     # ---------- connected accounts ----------
 
     def need_accounts() -> Accounts:
@@ -510,7 +533,7 @@ def create_app(
     def scan_now(user_id: CurrentUserId, database: DatabaseDependency, accounts: AccountsDependency) -> dict[str, int]:
         if orchestrator is None:
             raise HTTPException(503, "no model is configured for the scan")
-        return {"new_findings": scan_mailbox(database, accounts.mailbox, orchestrator, user_id)}
+        return {"new_findings": scan_mailbox(database, accounts.mailbox, orchestrator, user_id, limits)}
 
     @app.post("/findings/{finding_id}")
     def answer_finding(user_id: CurrentUserId, finding_id: str, body: DecideFindingRequest, database: DatabaseDependency) -> dict[str, Any]:

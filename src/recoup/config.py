@@ -53,6 +53,11 @@ class Settings:
     # every check uses up the free database and function time.
     event_poll_seconds: float = 0.1
 
+    # What people may spend on models and browsers. Only applies where they sign in (see services.py).
+    person_monthly_dollars: float = 0.50
+    app_daily_dollars: float = 1.00
+    unlimited_emails: frozenset[str] = frozenset()
+
 
 @cache
 def get_settings() -> Settings:
@@ -66,4 +71,7 @@ def get_settings() -> Settings:
         api_url=os.environ.get("RECOUP_API_URL", defaults.api_url),
         web_url=os.environ.get("WEB_URL", defaults.web_url),
         event_poll_seconds=float(os.environ.get("EVENT_POLL_SECONDS", defaults.event_poll_seconds)),
+        person_monthly_dollars=float(os.environ.get("PERSON_MONTHLY_DOLLARS", defaults.person_monthly_dollars)),
+        app_daily_dollars=float(os.environ.get("APP_DAILY_DOLLARS", defaults.app_daily_dollars)),
+        unlimited_emails=frozenset(email.strip().lower() for email in os.environ.get("UNLIMITED_EMAILS", "").split(",") if email.strip()),
     )

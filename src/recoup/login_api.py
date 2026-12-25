@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse, RedirectResponse, Response
 
 from .constants import DEV_USER_ID, SignInProblem
 from .db import Database
-from .login import Login, LoginFailed, LoginUnavailable, NotInvited
+from .login import Login, LoginFailed, LoginUnavailable
 from .models import User
 from .people import add_person
 
@@ -84,8 +84,6 @@ def add_login(app: FastAPI, database: Database, login: Login | None, web_url: st
     def finish_login(request: Request, code: str = "", state: str = "") -> Response:
         try:
             person = login.finish(code=code, state=state, attempt=request.cookies.get(ATTEMPT_COOKIE, ""))
-        except NotInvited:
-            return _back_to_sign_in(web_url, SignInProblem.NOT_INVITED)
         except LoginFailed:
             return _back_to_sign_in(web_url, SignInProblem.FAILED)
         with database.transaction() as session:

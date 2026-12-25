@@ -59,6 +59,8 @@ export type CaseDigest = {
   // It has been on one, so there may still be a page to show.
   hasUsedBrowser: boolean;
   nextFollowUp: FollowUp | null;
+  // When a case that ran out of allowance continues.
+  pausedUntil: string | null;
   lastEmailSent: { to: string; subject: string } | null;
   timeline: TimelineEntry[];
   lastActivityAt: string;
@@ -77,6 +79,7 @@ export function digestCase(recoupCase: RecoupCase, events: RecoupEvent[]): CaseD
   let hasUsedBrowser = false;
   let hasLatestRunUsedBrowser = false;
   let lastRunFailed = false;
+  let pausedUntil: string | null = null;
   let firstMessageText: string | undefined;
   let lastEmailSent: CaseDigest["lastEmailSent"] = null;
   let lastEmailSentSeq = 0;
@@ -102,6 +105,7 @@ export function digestCase(recoupCase: RecoupCase, events: RecoupEvent[]): CaseD
       }
       case EventKind.RunStarted:
         isRunning = true;
+        pausedUntil = null;
         hasLatestRunUsedBrowser = false;
         break;
       case EventKind.ToolCalled:
@@ -113,6 +117,11 @@ export function digestCase(recoupCase: RecoupCase, events: RecoupEvent[]): CaseD
         isRunning = false;
         lastRunFailed = false;
         unfinishedInputIds.delete(event.payload.inbox_id);
+        break;
+      case EventKind.RunPaused:
+        isRunning = false;
+        lastRunFailed = false;
+        pausedUntil = event.payload.renews_at;
         break;
       case EventKind.RunFailed:
         isRunning = false;
@@ -189,6 +198,7 @@ export function digestCase(recoupCase: RecoupCase, events: RecoupEvent[]): CaseD
     needsUser: pendingApprovals.size > 0 || pendingSteps.length > 0 || (neededFromYou !== "" && !isRunning),
     isRunning,
     lastRunFailed,
+    isPaused: pausedUntil !== null,
     hasQueuedInput: unfinishedInputIds.size > 0,
     hasFollowUp: nextFollowUp !== null,
     awaitingReply: lastEmailSentSeq > lastEmailReceivedSeq,
@@ -208,6 +218,7 @@ export function digestCase(recoupCase: RecoupCase, events: RecoupEvent[]): CaseD
     isBrowsing: isRunning && hasLatestRunUsedBrowser,
     hasUsedBrowser,
     nextFollowUp,
+    pausedUntil,
     lastEmailSent,
     timeline: buildTimeline(events),
     lastActivityAt: events.at(-1)?.created_at ?? recoupCase.created_at,
@@ -219,12 +230,14 @@ function deriveAgentStatus(state: {
   needsUser: boolean;
   isRunning: boolean;
   lastRunFailed: boolean;
+  isPaused: boolean;
   hasQueuedInput: boolean;
   hasFollowUp: boolean;
   awaitingReply: boolean;
 }): AgentStatus {
   if (state.needsUser) return AgentStatus.WaitingOnYou;
   if (state.isRunning) return AgentStatus.Working;
+  if (state.isPaused) return AgentStatus.Paused;
   if (state.lastRunFailed || state.caseStatus === CaseStatus.NeedsAttention) return AgentStatus.NeedsAttention;
   if (state.hasQueuedInput) return AgentStatus.Queued;
   if (state.caseStatus === CaseStatus.Won) return AgentStatus.Won;

@@ -28,7 +28,8 @@ from .constants import ConnectorName
 from .db import Database
 from .email_scan import scan_mailbox
 from .models import User
-from .services import WORKOS_KEY_ENV, make_accounts, make_browser, make_login, make_orchestrator, make_worker
+from .spending import LimitReached
+from .services import WORKOS_KEY_ENV, make_accounts, make_browser, make_login, make_orchestrator, make_spending_limits, make_worker
 
 # The function may run for 300 seconds. Stop taking new work early enough to finish a run.
 MAX_WORK_SECONDS = 200
@@ -42,6 +43,7 @@ database = Database(settings.database_url)
 accounts = make_accounts()
 orchestrator = make_orchestrator(settings)
 worker = make_worker(settings, database)
+limits = make_spending_limits(settings)
 login = make_login(settings)
 if login is None:
     raise RuntimeError(f"{WORKOS_KEY_ENV} is not set, and without it anyone could use Recoup")
@@ -68,11 +70,13 @@ def daily(authorization: Annotated[str, Header()] = "") -> dict[str, int]:
     for user_id in user_ids if accounts else ():
         try:
             if ConnectorName.GMAIL in accounts.connectors.connected(user_id):
-                new_findings += scan_mailbox(database, accounts.mailbox, orchestrator, user_id)
+                new_findings += scan_mailbox(database, accounts.mailbox, orchestrator, user_id, limits)
+        except LimitReached:
+            continue
         except ConnectorError:
             logger.exception("an email scan failed; the others and follow-ups still run")
     worker.run_until_done(MAX_WORK_SECONDS)
     return {"new_findings": new_findings}
 
 
-app.mount("/api", create_app(database, accounts, orchestrator, make_browser(), login))
+app.mount("/api", create_app(database, accounts, orchestrator, make_browser(database, limits), login, limits))

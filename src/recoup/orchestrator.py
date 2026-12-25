@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 
 from .constants import CaseType
 from .email.mailbox import MailboxEmail
+from .spending import SpendingMeter
 
 TYPE_GUIDE = """\
 Case types:
@@ -85,18 +86,19 @@ class Orchestrator:
     def __init__(self, model: str | BaseChatModel) -> None:
         self.model = init_chat_model(model) if isinstance(model, str) else model
 
-    def sort_problem(self, text: str, file_blocks: list[dict[str, Any]]) -> list[Problem]:
+    def sort_problem(self, text: str, file_blocks: list[dict[str, Any]], meter: SpendingMeter | None) -> list[Problem]:
         message = [{"type": "text", "text": text}, *file_blocks] if file_blocks else text
-        sorted_problems = self._ask(SortedProblems, SORT_PROMPT, message).problems
+        sorted_problems = self._ask(SortedProblems, SORT_PROMPT, message, meter).problems
         for problem in sorted_problems:
             if problem.case_type == CaseType.UNSORTED:
                 problem.case_type = CaseType.GENERAL
         return sorted_problems
 
-    def spot_charges(self, emails: list[MailboxEmail]) -> list[SpottedCharge]:
+    def spot_charges(self, emails: list[MailboxEmail], meter: SpendingMeter | None) -> list[SpottedCharge]:
         listing = json.dumps([asdict(email) for email in emails], ensure_ascii=False)
         known_ids = {email.message_id for email in emails}
-        return [charge for charge in self._ask(SpottedCharges, SPOT_PROMPT, listing).charges if charge.message_id in known_ids]
+        return [charge for charge in self._ask(SpottedCharges, SPOT_PROMPT, listing, meter).charges if charge.message_id in known_ids]
 
-    def _ask[AnswerT: BaseModel](self, answer_type: type[AnswerT], prompt: str, message: str | list[dict[str, Any]]) -> AnswerT:
-        return self.model.with_structured_output(answer_type, method="json_schema").invoke([("system", prompt), ("user", message)])
+    def _ask[AnswerT: BaseModel](self, answer_type: type[AnswerT], prompt: str, message: str | list[dict[str, Any]], meter: SpendingMeter | None) -> AnswerT:
+        answering_model = self.model.with_structured_output(answer_type, method="json_schema")
+        return answering_model.invoke([("system", prompt), ("user", message)], config={"callbacks": [meter] if meter else []})

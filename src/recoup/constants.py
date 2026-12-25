@@ -76,6 +76,7 @@ class InputSource(StrEnum):
 
 class InboxStatus(StrEnum):
     PENDING = "pending"
+    PAUSED = "paused"  # a spending limit stopped its run, which continues when there's room again
     HELD = "held"  # a step's answer, kept until the approval the case is paused on is settled
     DONE = "done"
     DEAD = "dead"
@@ -139,6 +140,7 @@ class EventKind(StrEnum):
     RUN_PARKED = "run.parked"
     RUN_FINISHED = "run.finished"
     RUN_FAILED = "run.failed"
+    RUN_PAUSED = "run.paused"
     AGENT_MESSAGE = "agent.message"
     TOOL_CALLED = "tool.called"
     TOOL_RESULT = "tool.result"
@@ -195,8 +197,24 @@ class FindingStatus(StrEnum):
 class SignInProblem(StrEnum):
     """Why signing in didn't work. The sign-in page explains it."""
 
-    NOT_INVITED = "not_invited"
     FAILED = "failed"
+
+
+class SpendingKind(StrEnum):
+    MODEL = "model"
+    BROWSER = "browser"
+
+
+class SpendingLimit(StrEnum):
+    PERSON_MONTHLY = "person_monthly"
+    APP_DAILY = "app_daily"
+
+
+# What someone hears when a limit stops something they asked for.
+LIMIT_REACHED_TEXT = {
+    SpendingLimit.PERSON_MONTHLY: "You've used this month's free allowance.",
+    SpendingLimit.APP_DAILY: "Recoup has reached its limit for today. Try again tomorrow.",
+}
 
 
 class FindingDecision(StrEnum):

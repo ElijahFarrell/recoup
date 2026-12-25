@@ -24,7 +24,9 @@ import {
   INPUT_SOURCE_LABELS,
   LOOKUP_REQUEST_LABEL,
   PLAYBOOK_STEP_LABEL,
+  PAUSED_LABELS,
   PROBLEM_LABELS,
+  type SpendingLimit,
   PLAYBOOK_PATH_PREFIXES,
   StepOutcome,
   STEP_OUTCOME_LABELS,
@@ -72,6 +74,7 @@ export type TimelineEntry =
   | Entry<typeof TimelineEntryKind.FollowUpScheduled, { dueAt: string; reason: string }>
   | Entry<typeof TimelineEntryKind.StatusChanged, { status: CaseStatus; summary: string }>
   | Entry<typeof TimelineEntryKind.ModeChanged, { mode: AgentMode }>
+  | Entry<typeof TimelineEntryKind.Paused, { limit: SpendingLimit }>
   | Entry<typeof TimelineEntryKind.Problem, { text: string; detail?: string }>;
 
 export function buildTimeline(events: RecoupEvent[]): TimelineEntry[] {
@@ -146,6 +149,12 @@ export function buildTimeline(events: RecoupEvent[]): TimelineEntry[] {
           entries.push({ kind: TimelineEntryKind.Problem, id, at, text: PROBLEM_LABELS[event.kind], detail: event.payload.error });
         }
         currentWork = null;
+        break;
+
+      case EventKind.RunPaused:
+        if (currentWork) currentWork.state = AgentWorkState.Done;
+        currentWork = null;
+        entries.push({ kind: TimelineEntryKind.Paused, id, at, limit: event.payload.limit });
         break;
 
       case EventKind.ToolCalled:
@@ -368,6 +377,8 @@ export function summarizeEntry(entry: TimelineEntry): string {
       return entry.summary || `${TIMELINE_LABELS[entry.kind]} ${CASE_STATUS_LABELS[entry.status]}`;
     case TimelineEntryKind.ModeChanged:
       return `${TIMELINE_LABELS[entry.kind]} ${AGENT_MODE_LABELS[entry.mode].name}`;
+    case TimelineEntryKind.Paused:
+      return PAUSED_LABELS[entry.limit];
     case TimelineEntryKind.Problem:
       return entry.text;
   }

@@ -10,9 +10,10 @@ from .files import model_content
 from .leases import Claim, assert_lease_held
 from .models import Case, InboxItem
 from .orchestrator import Orchestrator, Problem
+from .spending import SpendingMeter
 
 
-def sort_new_case(database: Database, claim: Claim, item: InboxItem, orchestrator: Orchestrator | None) -> InboxItem:
+def sort_new_case(database: Database, claim: Claim, item: InboxItem, orchestrator: Orchestrator | None, meter: SpendingMeter) -> InboxItem:
     """Give an unsorted case its type and title. Returns the input to run.
 
     A message with several problems becomes several cases. Each gets the user's whole message,
@@ -25,7 +26,7 @@ def sort_new_case(database: Database, claim: Claim, item: InboxItem, orchestrato
     text = item.payload["text"]
     files = item.payload.get("files", [])
     file_blocks = model_content(database, [file["id"] for file in files])
-    problems = orchestrator.sort_problem(text, [block for blocks in file_blocks.values() for block in blocks]) if orchestrator else []
+    problems = orchestrator.sort_problem(text, [block for blocks in file_blocks.values() for block in blocks], meter) if orchestrator else []
 
     with database.transaction() as session:
         assert_lease_held(session, claim)

@@ -12,6 +12,7 @@ import {
   type FindingDecision,
   InputKind,
   InputSource,
+  SpendingLimit,
   type LiveEventKind,
   type MediaType,
   type StepOutcome,
@@ -43,6 +44,9 @@ export type ActionRequest = {
 
 // `can_sign_out` is false when the server has no login: everything belongs to one local user.
 export type Account = { name: string; email: string; can_sign_out: boolean };
+
+// `used_percent` is null for someone without a limit.
+export type Allowance = { used_percent: number | null; renews_at: string };
 
 export type Connector = { name: ConnectorName; connected: boolean };
 
@@ -140,6 +144,7 @@ type EventPayloads = {
   [EventKind.RunParked]: { inbox_id: number };
   [EventKind.RunFinished]: { inbox_id: number };
   [EventKind.RunFailed]: { inbox_id: number; error: string };
+  [EventKind.RunPaused]: { inbox_id: number; limit: SpendingLimit; renews_at: string };
   [EventKind.AgentMessage]: { text: string };
   [EventKind.ToolCalled]: { name: string; args: Record<string, unknown>; tool_call_id: string };
   [EventKind.ToolResult]: { name: string; tool_call_id: string; content: string };
@@ -259,6 +264,7 @@ function parseServerSentEvents(text: string): RecoupEvent[] {
 }
 
 export const api = {
+  getAllowance: () => request<Allowance>("/allowance"),
   listCases: () => request<RecoupCase[]>("/cases"),
   getCase: (caseId: string) => request<RecoupCase>(`/cases/${caseId}`),
   createCase: ({ title, details, fileIds, mode }: { title: string; details: string; fileIds: string[]; mode: AgentMode }) =>

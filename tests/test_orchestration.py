@@ -15,13 +15,13 @@ class FakeOrchestrator:
     def __init__(self, problems=(), charges=(), crashes=0) -> None:
         self.problems, self.charges, self.crashes = list(problems), list(charges), crashes
 
-    def sort_problem(self, text, file_blocks):
+    def sort_problem(self, text, file_blocks, meter):
         if self.crashes:
             self.crashes -= 1
             raise RuntimeError("model unavailable")
         return self.problems
 
-    def spot_charges(self, emails):
+    def spot_charges(self, emails, meter):
         return self.charges
 
 

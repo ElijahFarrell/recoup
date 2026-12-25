@@ -99,7 +99,9 @@ def site_of(url: str) -> str:
 
 
 class KernelBrowser:
-    def __init__(self, client: Kernel) -> None:
+    def __init__(self, client: Kernel, before_opening: Callable[[str, str], None] = lambda owner_id, case_id: None) -> None:
+        """`before_opening(owner_id, case_id)` may refuse a new browser by raising."""
+        self.before_opening = before_opening
         # Never repeat a call by itself: it might have clicked something.
         self.client = client.with_options(max_retries=0, timeout=CALL_TIMEOUT_SECONDS + 15)
 
@@ -205,6 +207,7 @@ return {};
         return session.session_id
 
     def _start(self, owner_id: str, case_id: str) -> str:
+        self.before_opening(owner_id, case_id)
         name = _name_for(owner_id)
         try:
             try:

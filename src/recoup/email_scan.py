@@ -14,6 +14,7 @@ from .email.mailbox import Mailbox
 from .models import Finding
 from .orchestrator import Orchestrator
 from .people import personal_workspace_id
+from .spending import SpendingLimits, SpendingMeter
 
 # The same 30 days every time. Rereading them costs a fraction of a cent, and it means a missed
 # day needs no catching up. Merchants already on a card aren't asked about again.
@@ -28,14 +29,14 @@ class FindingAlreadyDecided(Exception):
     pass
 
 
-def scan_mailbox(database: Database, mailbox: Mailbox, orchestrator: Orchestrator, owner_id: str) -> int:
-    """Returns how many new findings there are."""
+def scan_mailbox(database: Database, mailbox: Mailbox, orchestrator: Orchestrator, owner_id: str, limits: SpendingLimits | None = None) -> int:
+    """Returns how many new findings there are. Raises LimitReached if the owner has nothing left to spend."""
     emails = mailbox.search(owner_id, SCAN_QUERY, MAX_EMAILS)
     if not emails:
         return 0
     emails_by_id = {email.message_id: email for email in emails}
     new_count = 0
-    for charge in orchestrator.spot_charges(emails):
+    for charge in orchestrator.spot_charges(emails, SpendingMeter(database, limits, user_id=owner_id)):
         email = emails_by_id[charge.message_id]
         merchant_key = charge.merchant.strip().lower()[:200]
         with database.transaction() as session:

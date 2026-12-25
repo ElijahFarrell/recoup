@@ -52,7 +52,10 @@ class ScriptedChatModel(GenericFakeChatModel):
                 run_manager.on_llm_new_token(word, chunk=chunk)
             yield chunk
         yield ChatGenerationChunk(
-            message=AIMessageChunk(content="", id=message.id, tool_calls=message.tool_calls, chunk_position="last")
+            message=AIMessageChunk(
+                content="", id=message.id, tool_calls=message.tool_calls, usage_metadata=message.usage_metadata,
+                response_metadata=message.response_metadata, chunk_position="last",
+            )
         )
 
 

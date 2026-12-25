@@ -21,6 +21,7 @@ export const EventKind = {
   RunParked: "run.parked",
   RunFinished: "run.finished",
   RunFailed: "run.failed",
+  RunPaused: "run.paused",
   AgentMessage: "agent.message",
   ToolCalled: "tool.called",
   ToolResult: "tool.result",
@@ -172,9 +173,15 @@ export const InputSource = {
 } as const;
 export type InputSource = ValueOf<typeof InputSource>;
 
+// What stopped a case that ran out of money to spend.
+export const SpendingLimit = {
+  PersonMonthly: "person_monthly",
+  AppDaily: "app_daily",
+} as const;
+export type SpendingLimit = ValueOf<typeof SpendingLimit>;
+
 // Why signing in didn't work. The API adds it to the address it sends you back to.
 export const SignInProblem = {
-  NotInvited: "not_invited",
   Failed: "failed",
 } as const;
 export type SignInProblem = ValueOf<typeof SignInProblem>;
@@ -272,6 +279,7 @@ export const AgentStatus = {
   WaitingOnYou: "waiting_on_you",
   NeedsAttention: "needs_attention",
   Working: "working",
+  Paused: "paused",
   Queued: "queued",
   FollowUpScheduled: "follow_up_scheduled",
   WaitingOnThem: "waiting_on_them",
@@ -312,6 +320,7 @@ export const TimelineEntryKind = {
   FollowUpScheduled: "follow_up_scheduled",
   StatusChanged: "status_changed",
   ModeChanged: "mode_changed",
+  Paused: "paused",
   Problem: "problem",
 } as const;
 export type TimelineEntryKind = ValueOf<typeof TimelineEntryKind>;
@@ -357,6 +366,7 @@ export const AGENT_STATUS_LABELS: Record<AgentStatus, string> = {
   [AgentStatus.WaitingOnYou]: "Waiting on you",
   [AgentStatus.NeedsAttention]: "Needs attention",
   [AgentStatus.Working]: "Working",
+  [AgentStatus.Paused]: "Paused",
   [AgentStatus.Queued]: "Queued",
   [AgentStatus.FollowUpScheduled]: "Follow-up scheduled",
   [AgentStatus.WaitingOnThem]: "Waiting on them",
@@ -366,9 +376,10 @@ export const AGENT_STATUS_LABELS: Record<AgentStatus, string> = {
 };
 
 // "What happens next" for statuses where that adds something to the status itself. A
-// follow-up adds its date after the label.
+// follow-up and a pause add their date after the label.
 export const NEXT_STEP_LABELS: Partial<Record<AgentStatus, string>> = {
   [AgentStatus.WaitingOnYou]: "Needs you first",
+  [AgentStatus.Paused]: "Continues",
   [AgentStatus.Queued]: "Starts when a worker is free",
   [AgentStatus.FollowUpScheduled]: "Follows up",
   [AgentStatus.WaitingOnThem]: "Picks up when they reply",
@@ -569,6 +580,7 @@ export const TIMELINE_LABELS: Record<TimelineEntryKind, string> = {
   [TimelineEntryKind.FollowUpScheduled]: "Will follow up",
   [TimelineEntryKind.StatusChanged]: "Marked the case",
   [TimelineEntryKind.ModeChanged]: "You switched to",
+  [TimelineEntryKind.Paused]: "Paused",
   [TimelineEntryKind.Problem]: "Something went wrong",
 };
 
@@ -580,6 +592,11 @@ export const PROBLEM_LABELS: Record<typeof EventKind.RunFailed | typeof EventKin
   [EventKind.InputDeadLettered]: "Recoup gave up on an input after repeated failures.",
 };
 
+export const PAUSED_LABELS: Record<SpendingLimit, string> = {
+  [SpendingLimit.PersonMonthly]: "Paused: you've used this month's free allowance. This continues by itself when it renews.",
+  [SpendingLimit.AppDaily]: "Paused: Recoup has reached its limit for today. This continues by itself tomorrow.",
+};
+
 // What Kernel's live view tells the page it's embedded in.
 export const LiveViewMessage = {
   Playing: "KERNEL_PLAYING",
@@ -587,6 +604,5 @@ export const LiveViewMessage = {
 } as const;
 
 export const SIGN_IN_PROBLEM_LABELS: Record<SignInProblem, string> = {
-  [SignInProblem.NotInvited]: "Recoup is invite-only for now, and that email isn't on the list.",
   [SignInProblem.Failed]: "Signing in didn't finish. Try again.",
 };

@@ -21,6 +21,7 @@ from .leases import Claim, assert_lease_held
 from .live_reply import LiveReplyWriter, clear_live_reply
 from .models import Case, Event, InboxItem
 from .playbooks import PLAYBOOKS_ROUTE, playbook_files
+from .spending import SpendingMeter
 
 TOOL_RESULT_PREVIEW_CHARS = 600
 
@@ -169,6 +170,7 @@ def run_input(
     database: Database,
     claim: Claim,
     item: InboxItem,
+    meter: SpendingMeter,
     check_lease: Callable[[], None] = lambda: None,
     connected: frozenset[ConnectorName] = frozenset(ConnectorName),
 ) -> None:
@@ -177,13 +179,13 @@ def run_input(
     Every write here is fenced (`assert_lease_held`), and `check_lease` runs between graph
     steps, so a worker that lost the case stops at the next step with LeaseLost.
 
-    If the last run on this case died mid-way, it was *this* input's run: a case's inputs
+    If the last run on this case died or was paused mid-way, it was *this* input's run: a case's inputs
     run one at a time, and an input is only marked done after its run ends. So instead of
     sending the input again (the agent would see it twice), resume that run from its
     checkpoint with `stream(None)`. Its replayed step may repeat tool calls, which is why
     the outbox, timers and events are all idempotent.
     """
-    config = {"configurable": {"thread_id": claim.case_id}}
+    config = {"configurable": {"thread_id": claim.case_id}, "callbacks": [meter]}
     state = graph.get_state(config)
     resuming = run_died_midway(state)
     case_type, case_mode = load_type_and_mode(database, claim.case_id)

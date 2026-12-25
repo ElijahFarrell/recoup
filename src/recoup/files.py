@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, undefer
 
 from .constants import MediaType
@@ -23,6 +23,9 @@ MAX_FILES_PER_MESSAGE = 10
 # Every model call resends a case's files, and providers cap the size of a request.
 MAX_BYTES_SHOWN_TO_MODEL = 12 * 1024 * 1024
 MAX_TEXT_CHARS = 100_000
+# The free database holds 500 MB, and the cases themselves need room too.
+MAX_BYTES_PER_PERSON = 25 * 1024 * 1024
+MAX_BYTES_STORED = 300 * 1024 * 1024
 UNSENT_FILES_KEPT_FOR = timedelta(days=1)
 
 SIGNATURES = {
@@ -45,6 +48,7 @@ class UnknownFile(Exception):
 def store_file(session: Session, *, owner_id: str, name: str, content: bytes) -> UploadedFile:
     """Save an upload. Its type comes from the bytes, never from its name or what the sender claims."""
     _delete_unsent(session, owner_id)
+    _check_there_is_room(session, owner_id, len(content))
     file = UploadedFile(
         owner_id=owner_id, name=name[-200:], media_type=_media_type_of(content), size_bytes=len(content), content=content
     )
@@ -55,6 +59,7 @@ def store_file(session: Session, *, owner_id: str, name: str, content: bytes) ->
 
 def keep_file(session: Session, *, owner_id: str, name: str, content: bytes) -> UploadedFile:
     """Save a file the agent opened in a connected account. The same content is only ever saved once."""
+    _check_there_is_room(session, owner_id, len(content))
     file = UploadedFile(
         id=f"file_{hashlib.sha256(owner_id.encode() + content).hexdigest()[:32]}",
         owner_id=owner_id, name=name[-200:], media_type=_media_type_of(content), size_bytes=len(content), content=content,
@@ -148,6 +153,14 @@ def _media_type_of(content: bytes) -> MediaType:
     except UnicodeDecodeError:
         pass
     raise FileRejected("Recoup can read images, PDFs and text files. Save this one as a PDF and attach that.")
+
+
+def _check_there_is_room(session: Session, owner_id: str, new_bytes: int) -> None:
+    stored = select(func.coalesce(func.sum(UploadedFile.size_bytes), 0))
+    if session.scalar(stored.where(UploadedFile.owner_id == owner_id)) + new_bytes > MAX_BYTES_PER_PERSON:
+        raise FileRejected("You've reached the 25 MB of files Recoup keeps for you. Paste the important part as text instead.")
+    if session.scalar(stored) + new_bytes > MAX_BYTES_STORED:
+        raise FileRejected("Recoup can't take more files right now. Paste the important part as text instead.")
 
 
 def _owned_by(owner_id: str):

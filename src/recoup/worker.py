@@ -22,14 +22,15 @@ from .connectors import ConnectorError
 from .db import Database
 from .email import EmailConnector
 from .events import append_event
-from .inbox import mark_input_done, mark_input_failed, next_pending_input
-from .leases import Claim, LeaseKeeper, LeaseLost, claim_next_case, release
+from .inbox import mark_input_done, mark_input_failed, next_pending_input, pause_input, resume_paused_inputs
+from .leases import Claim, LeaseKeeper, LeaseLost, claim_next_case, has_paused_input, release
 from .live_reply import clear_live_reply
 from .models import Case, InboxItem, OutboxMessage
 from .orchestrator import Orchestrator
 from .outbox import deliver_pending
 from .runner import run_input
 from .sorting import sort_new_case
+from .spending import LimitReached, SpendingLimits, SpendingMeter
 from .timers import fire_due_timers
 
 logger = logging.getLogger("recoup.worker")
@@ -44,6 +45,8 @@ class Worker:
     orchestrator: Orchestrator | None = None
     # Which accounts an owner has connected. By default, whatever the agent was built with.
     find_connected: Callable[[str], frozenset[ConnectorName]] = lambda owner_id: frozenset(ConnectorName)
+    # Without any, spending is only recorded.
+    spending_limits: SpendingLimits | None = None
     settings: Settings = field(default_factory=get_settings)
     worker_id: str = field(default_factory=lambda: f"worker_{secrets.token_hex(3)}")
     run_scheduler: bool = True
@@ -55,6 +58,7 @@ class Worker:
 
     def run_scheduler_once(self) -> bool:
         """Fire due timers and send queued emails. Returns True if there were any."""
+        resume_paused_inputs(self.database, self.spending_limits)
         timers_fired = fire_due_timers(self.database)
         emails_sent = deliver_pending(self.database, self.connector)
         return timers_fired + emails_sent > 0
@@ -87,20 +91,28 @@ class Worker:
 
         `keeper` heartbeats the lease in the background. LeaseLost propagates to run_once.
         """
+        with self.database.transaction() as session:
+            owner_id = session.get_one(Case, claim.case_id).owner_id
         while True:
             keeper.raise_if_lost()
             with self.database.transaction() as session:
                 item = next_pending_input(session, claim.case_id)
             if item is None:
                 return
+            meter = SpendingMeter(self.database, self.spending_limits, user_id=owner_id, case_id=claim.case_id)
             try:
-                item = sort_new_case(self.database, claim, item, self.orchestrator)
+                item = sort_new_case(self.database, claim, item, self.orchestrator, meter)
                 run_input(
-                    self.graph, self.database, claim, item,
-                    check_lease=keeper.raise_if_lost, connected=self._connected_accounts(claim.case_id),
+                    self.graph, self.database, claim, item, meter,
+                    check_lease=keeper.raise_if_lost, connected=self._connected_accounts(owner_id),
                 )
             except LeaseLost:
                 raise
+            except LimitReached as reached:
+                with self.database.transaction() as session:
+                    pause_input(session, item.id, reached, claim)
+                    clear_live_reply(session, claim.case_id)
+                return
             except Exception as error:
                 logger.exception("run failed for case %s input %s", claim.case_id, item.id)
                 with self.database.transaction() as session:
@@ -111,13 +123,11 @@ class Worker:
             with self.database.transaction() as session:
                 mark_input_done(session, item.id, claim)
 
-    def _connected_accounts(self, case_id: str) -> frozenset[ConnectorName]:
-        with self.database.transaction() as session:
-            owner_id = session.get_one(Case, case_id).owner_id
+    def _connected_accounts(self, owner_id: str) -> frozenset[ConnectorName]:
         try:
             return self.find_connected(owner_id)
         except ConnectorError:
-            logger.warning("couldn't look up connected accounts for %s; running without them", case_id, exc_info=True)
+            logger.warning("couldn't look up connected accounts for %s; running without them", owner_id, exc_info=True)
             return frozenset()
 
     def run_until_done(self, max_seconds: float) -> None:
@@ -125,7 +135,7 @@ class Worker:
         for new work; a run cut off by the platform is resumed by whoever claims its case next.
 
         "Pending" includes inputs another worker is on or that wait out a retry, so a crash
-        elsewhere is picked up here.
+        elsewhere is picked up here. Not a case a spending limit paused: that can take weeks.
         """
         stop_at = time.monotonic() + max_seconds
         while time.monotonic() < stop_at:
@@ -138,7 +148,7 @@ class Worker:
     def _has_pending_work(self) -> bool:
         with self.database.transaction() as session:
             return bool(
-                session.scalar(select(exists().where(InboxItem.status == InboxStatus.PENDING)))
+                session.scalar(select(exists().where(InboxItem.status == InboxStatus.PENDING, ~has_paused_input(InboxItem.case_id))))
                 or session.scalar(select(exists().where(OutboxMessage.status == OutboxStatus.PENDING)))
             )
 

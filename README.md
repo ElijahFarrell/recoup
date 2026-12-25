@@ -19,12 +19,13 @@ A chat agent lives for one request. A case lives for weeks: approvals wait for d
 - **An approval can wait for days** and holds no process open. The paused run is a checkpoint and a row, and whichever worker is free resumes it. [approvals.py](src/recoup/approvals.py)
 - **Permission is checked where the action happens.** The agent can't talk its way past your approval: `send_email` looks for it in the database. An eval caught a run where the pause alone wasn't enough. [tools.py](src/recoup/agent/tools.py)
 - **Memory has a source.** What you typed is saved. What the agent read in an email waits for your yes. Facts go stale, and old ones are checked with you before they're used. [memory.py](src/recoup/memory.py)
+- **Nobody can run up the bill.** Every model call is priced and checked against the person's monthly allowance before it's made, subagents included. At the limit a case pauses at its last checkpoint and later continues from there. [spending.py](src/recoup/spending.py)
 - **The event log is the UI.** Every screen streams it, and reconnecting picks up from the last event. [events.py](src/recoup/events.py)
 - **Graded on 67 simulated cases** with the real model, a simulated mailbox and a clock that skips weeks ahead. [evals/](evals/README.md)
 
 ![What Recoup remembers, where each fact came from, and when it was confirmed](docs/images/memory.png)
 
-Built on [Deep Agents](https://github.com/langchain-ai/deepagents) and LangGraph, with FastAPI, Postgres and Next.js. The crash, retry and race cases each have a test in [tests/durability/](tests/durability). Signing in to the app is by invitation for now, but it runs on your own machine with one model key.
+Built on [Deep Agents](https://github.com/langchain-ai/deepagents) and LangGraph, with FastAPI, Postgres and Next.js. The crash, retry and race cases each have a test in [tests/durability/](tests/durability). Anyone can sign up for [the app](https://recoup-virid.vercel.app) and gets a small free allowance each month. It also runs on your own machine with one model key.
 
 ## Architecture
 
@@ -124,6 +125,7 @@ src/recoup/
   inbox.py          per-case input queue
   outbox.py         queue + relay for emails
   approvals.py      parked runs waiting on a human
+  spending.py       what every model call costs, and the limits
   memory.py         what it remembers about you, and the rules for it
   playbooks.py      how each kind of case is handled, and your own versions
   timers.py         durable follow-ups
@@ -149,7 +151,8 @@ langgraph.json      for running the agent on LangSmith Deployment
 - `KERNEL_API_KEY` (optional): gives the agent a web browser. Without it, the agent gives you steps to do on websites instead. The free tier is enough.
 - `COMPOSIO_API_KEY` (optional): turns on the Connectors page. With Gmail connected, approved emails are **really sent**. Without the key, sending is fake. The free tier is enough.
 - `WEB_URL`: where you open Recoup.
-- `WORKOS_API_KEY`, `WORKOS_CLIENT_ID`, `SESSION_COOKIE_KEY` and `INVITED_EMAILS` (optional locally, required on Vercel): signing in. Without them there is no login and everything belongs to one local user.
+- `WORKOS_API_KEY`, `WORKOS_CLIENT_ID` and `SESSION_COOKIE_KEY` (optional locally, required on Vercel): signing in. Without them there is no login and everything belongs to one local user.
+- `PERSON_MONTHLY_DOLLARS`, `APP_DAILY_DOLLARS` and `UNLIMITED_EMAILS`: what each person may spend on models and browsers in a month (default $0.50), the whole app in a day ($1), and who has no limit. They only apply where people sign in.
 - `EVENT_POLL_SECONDS`: how often a live stream checks for new events.
 - `RECOUP_API_URL`: where the CLI finds the API.
 - Optional LangSmith tracing variables.

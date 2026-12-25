@@ -290,3 +290,24 @@ class UploadedFile(Base):
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
     # When a message with this file was sent. Files that never were get cleaned up.
     attached_at: Mapped[datetime | None] = mapped_column(default=None)
+
+
+class Spending(Base):
+    """One thing that cost money: a model call or a browser (see spending.py)."""
+
+    __tablename__ = "spending"
+    __table_args__ = (Index("ix_spending_user_created", "user_id", "created_at"), Index("ix_spending_created_at", "created_at"))
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    # Whose allowance it comes out of: the case's owner.
+    user_id: Mapped[str] = mapped_column(String(64))
+    # Empty for the email scan, which belongs to no case.
+    case_id: Mapped[str | None] = mapped_column(String(32), default=None)
+    # A SpendingKind.
+    kind: Mapped[str] = mapped_column(String(16))
+    model: Mapped[str] = mapped_column(String(100), default="")
+    input_tokens: Mapped[int] = mapped_column(default=0)
+    output_tokens: Mapped[int] = mapped_column(default=0)
+    # Millionths of a dollar.
+    cost_micros: Mapped[int]
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)

@@ -2,10 +2,13 @@
 
 import { Button } from "@/components/ui/button";
 import { useAccount, useSignOut } from "@/hooks/useAccount";
+import { useAllowance } from "@/hooks/useAllowance";
 import { useNewCaseMode } from "@/hooks/useNewCaseMode";
 import { useTheme } from "@/hooks/useTheme";
 import { AGENT_MODE_LABELS, AgentMode, Theme, THEME_LABELS } from "@/lib/constants";
+import { formatRenewalDate } from "@/lib/format";
 import { AccountAvatar } from "./AccountAvatar";
+import { AllowanceMeter } from "./AllowanceMeter";
 import { ChoiceGroup } from "./ChoiceGroup";
 
 // Full access is left out: you give it to one case at a time.
@@ -13,6 +16,7 @@ const DEFAULT_MODES = [AgentMode.Ask, AgentMode.Auto];
 
 export function GeneralSettings() {
   const { account } = useAccount();
+  const allowance = useAllowance();
   const signOut = useSignOut();
   const [theme, pickTheme] = useTheme();
   const [mode, pickMode] = useNewCaseMode();
@@ -32,6 +36,14 @@ export function GeneralSettings() {
               Sign out
             </Button>
           </div>
+        )}
+        {allowance && allowance.used_percent !== null && (
+          <SettingRow
+            title="Free allowance"
+            description={`Renews ${formatRenewalDate(allowance.renews_at)}. If it runs out, your cases pause until then. Nothing is lost.`}
+          >
+            <AllowanceMeter usedPercent={allowance.used_percent} />
+          </SettingRow>
         )}
         <SettingRow title="Appearance">
           <ChoiceGroup label="Appearance" choices={Object.values(Theme)} names={THEME_LABELS} picked={theme} onPick={pickTheme} />

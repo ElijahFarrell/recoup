@@ -4,6 +4,7 @@ import {
   BellIcon,
   CalendarClockIcon,
   CircleAlertIcon,
+  CirclePauseIcon,
   CircleCheckIcon,
   CircleXIcon,
   FlagIcon,
@@ -230,6 +231,9 @@ function EntryBody({ entry, now }: { entry: TimelineEntry; now: number }) {
 
     case TimelineEntryKind.ModeChanged:
       return <EventLine icon={GaugeIcon} title={summarizeEntry(entry)} />;
+
+    case TimelineEntryKind.Paused:
+      return <EventLine icon={CirclePauseIcon} title={summarizeEntry(entry)} />;
 
     case TimelineEntryKind.Problem:
       return <EventLine isError icon={CircleAlertIcon} title={entry.text} detail={entry.detail} />;

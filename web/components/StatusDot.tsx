@@ -6,6 +6,7 @@ const DOT_STYLES: Record<AgentStatus, string> = {
   [AgentStatus.WaitingOnYou]: "bg-amber-500",
   [AgentStatus.NeedsAttention]: "bg-destructive",
   [AgentStatus.Working]: "animate-pulse bg-blue-500 motion-reduce:animate-none",
+  [AgentStatus.Paused]: "border border-amber-500",
   [AgentStatus.Queued]: "border border-blue-500",
   [AgentStatus.FollowUpScheduled]: "border border-muted-foreground",
   [AgentStatus.WaitingOnThem]: "border border-muted-foreground",

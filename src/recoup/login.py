@@ -19,10 +19,6 @@ from workos.session import seal_data, seal_session_from_auth_response, unseal_da
 RETRY_LATER = {Failure.REFRESH_NETWORK_ERROR}
 
 
-class NotInvited(Exception):
-    pass
-
-
 class LoginFailed(Exception):
     """The answer from WorkOS doesn't belong to a sign-in this browser started, or it ran out."""
 
@@ -55,10 +51,9 @@ class Login(Protocol):
 
 
 class WorkOSLogin:
-    def __init__(self, client: WorkOSClient, *, cookie_key: str, invited_emails: frozenset[str], web_url: str) -> None:
+    def __init__(self, client: WorkOSClient, *, cookie_key: str, web_url: str) -> None:
         self.client = client
         self.cookie_key = cookie_key
-        self.invited_emails = invited_emails
         self.web_url = web_url
 
     def start(self, return_to: str) -> tuple[str, str]:
@@ -82,8 +77,8 @@ class WorkOSLogin:
         except WorkOSError as error:
             raise LoginFailed(str(error)) from error
         user = answer.user
-        if not user.email_verified or not self._is_invited(user.email):
-            raise NotInvited(user.id)
+        if not user.email_verified:
+            raise LoginFailed("this email address isn't verified")
         return SignedIn(
             user_id=user.id,
             email=user.email,
@@ -108,8 +103,7 @@ class WorkOSLogin:
                 raise LoginUnavailable
             return None
         user: dict[str, Any] = result.user or {}
-        # Checked every time, so taking someone off the list locks them out at once.
-        if "id" not in user or not self._is_invited(user["email"]):
+        if "id" not in user:
             return None
         return Session(user["id"], new_cookie=session.session_data if session.session_data != cookie else None)
 
@@ -125,6 +119,3 @@ class WorkOSLogin:
 
     def _load(self, cookie: str):
         return self.client.user_management.load_sealed_session(session_data=cookie, cookie_password=self.cookie_key)
-
-    def _is_invited(self, email: str) -> bool:
-        return email.lower() in self.invited_emails

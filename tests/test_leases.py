@@ -9,11 +9,14 @@ import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 from sqlalchemy import select
 
+from recoup.constants import DEV_USER_ID
 from recoup.agent import build_agent
+from recoup.constants import DEV_USER_ID
 from recoup.inbox import next_pending_input
 from recoup.leases import LeaseKeeper, LeaseLost, claim_next_case
 from recoup.models import Case, Event, InboxItem
 from recoup.runner import run_input
+from recoup.spending import SpendingMeter
 from recoup.testing import make_case, reply, scripted_model, tool_call
 
 
@@ -70,7 +73,7 @@ def test_run_that_loses_its_lease_stops_and_writes_nothing_more(database):
             steal_lease(database, case_id)
 
     with pytest.raises(LeaseLost):
-        run_input(graph, database, claim, item, check_lease=lose_lease_after_first_step)
+        run_input(graph, database, claim, item, SpendingMeter(database, None, user_id=DEV_USER_ID), check_lease=lose_lease_after_first_step)
 
     with database.transaction() as session:
         kinds = session.scalars(select(Event.kind).where(Event.case_id == case_id)).all()
@@ -86,9 +89,9 @@ def test_worker_that_loses_its_lease_leaves_the_input_for_the_new_owner(database
     case_id = make_case(database, first_message="hi")
     real_run_input = recoup.worker.run_input
 
-    def run_input_after_a_takeover(graph, database_, claim, item, **kwargs):
+    def run_input_after_a_takeover(graph, database_, claim, item, meter, **kwargs):
         steal_lease(database, case_id)
-        return real_run_input(graph, database_, claim, item, **kwargs)
+        return real_run_input(graph, database_, claim, item, meter, **kwargs)
 
     monkeypatch.setattr(recoup.worker, "run_input", run_input_after_a_takeover)
     assert worker.run_once() is True

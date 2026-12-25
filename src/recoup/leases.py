@@ -29,8 +29,8 @@ import time
 from dataclasses import dataclass
 from datetime import timedelta
 
-from sqlalchemy import exists, or_, select, update
-from sqlalchemy.orm import Session
+from sqlalchemy import ColumnElement, exists, or_, select, update
+from sqlalchemy.orm import Session, aliased
 
 from .constants import InboxStatus
 from .db import Database, utc_now
@@ -67,10 +67,11 @@ def claim_next_case(session: Session, worker_id: str, lease_seconds: int) -> Cla
     is_claimable = or_(Case.lease_owner.is_(None), Case.lease_expires_at < now)
     is_pending = (InboxItem.case_id == Case.id) & (InboxItem.status == InboxStatus.PENDING)
     has_pending_input = exists().where(is_pending)
+    is_paused = has_paused_input(Case.id)
     # A failed input waiting out its backoff holds up the whole case: inputs run in order.
     is_backing_off = exists().where(is_pending, InboxItem.not_before > now)
     candidate_ids = session.scalars(
-        select(Case.id).where(has_pending_input, ~is_backing_off, is_claimable).order_by(Case.updated_at).limit(5)
+        select(Case.id).where(has_pending_input, ~is_backing_off, ~is_paused, is_claimable).order_by(Case.updated_at).limit(5)
     ).all()
 
     for case_id in candidate_ids:
@@ -87,6 +88,12 @@ def claim_next_case(session: Session, worker_id: str, lease_seconds: int) -> Cla
         if claimed_version is not None:
             return Claim(case_id=case_id, worker_id=worker_id, lease_version=claimed_version)
     return None
+
+
+def has_paused_input(case_id: ColumnElement[str]) -> ColumnElement[bool]:
+    """SQL condition: a spending limit stopped this case halfway through an input."""
+    paused = aliased(InboxItem)
+    return exists().where(paused.case_id == case_id, paused.status == InboxStatus.PAUSED)
 
 
 def _held_by(claim: Claim):

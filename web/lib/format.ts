@@ -7,6 +7,7 @@ const dollarsAndCents = new Intl.NumberFormat(undefined, { style: "currency", cu
 const relativeTime = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
 const monthDay = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
 const monthDayYear = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" });
+const monthDayUtc = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
 const clockTime = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 const fullDateTime = new Intl.DateTimeFormat(undefined, { dateStyle: "full", timeStyle: "short" });
 
@@ -29,6 +30,11 @@ export function formatDate(isoTimestamp: string, now: number): string {
   const date = new Date(isoTimestamp);
   const sameYear = date.getFullYear() === new Date(now).getFullYear();
   return (sameYear ? monthDay : monthDayYear).format(date);
+}
+
+// Allowances renew at midnight UTC. In the reader's own time zone, "Jan 1" could read "Dec 31".
+export function formatRenewalDate(isoTimestamp: string): string {
+  return monthDayUtc.format(new Date(isoTimestamp));
 }
 
 // Day headings in the timeline: "Today", "Yesterday", then dates.
