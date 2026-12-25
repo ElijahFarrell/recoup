@@ -84,6 +84,10 @@ class Connectors:
             if account.toolkit.slug == name:
                 self.client.connected_accounts.delete(account.id, revoke_on_delete=True)
 
+    def disconnect_all(self, owner_id: str) -> None:
+        for account in self._accounts(owner_id):
+            self.client.connected_accounts.delete(account.id, revoke_on_delete=True)
+
     def _accounts(self, owner_id: str) -> list[Any]:
         try:
             return self.client.connected_accounts.list(user_ids=[owner_id], toolkit_slugs=[name.value for name in ConnectorName]).items

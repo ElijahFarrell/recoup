@@ -1,7 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { api, type RecoupCase } from "@/lib/api";
-import type { AgentMode, Decision, StepOutcome } from "@/lib/constants";
+import { type AgentMode, type Decision, STORAGE_KEYS, type StepOutcome } from "@/lib/constants";
 import { queryKeys } from "@/lib/queryKeys";
+import { routes } from "@/lib/routes";
 
 // Every write goes into the case's inbox and shows up as events. After each one, catch the
 // event log up right away instead of waiting for the next poll or SSE tick.
@@ -57,6 +59,21 @@ export function useCreateCase() {
     onSuccess: (createdCase: RecoupCase) => {
       queryClient.setQueryData(queryKeys.case(createdCase.id), createdCase);
       return queryClient.invalidateQueries({ queryKey: queryKeys.cases });
+    },
+  });
+}
+
+export function useDeleteCase(caseId: string) {
+  const queryClient = useQueryClient();
+  const router = useRouter();
+  return useMutation({
+    mutationFn: () => api.deleteCase(caseId),
+    onSuccess: () => {
+      queryClient.setQueryData<RecoupCase[]>(queryKeys.cases, (cases) => cases?.filter((recoupCase) => recoupCase.id !== caseId));
+      localStorage.removeItem(STORAGE_KEYS.caseMessageDraft(caseId));
+      router.replace(routes.home);
+      // Facts it was still asking about are gone, and the ones you confirmed no longer link to it.
+      return queryClient.invalidateQueries({ queryKey: queryKeys.memory });
     },
   });
 }

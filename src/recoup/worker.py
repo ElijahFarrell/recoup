@@ -20,6 +20,7 @@ from .config import Settings, get_settings
 from .constants import ConnectorName, EventKind, InboxStatus, OutboxStatus
 from .connectors import ConnectorError
 from .db import Database
+from .deletion import finish_deletions, is_due
 from .email import EmailConnector
 from .events import append_event
 from .inbox import mark_input_done, mark_input_failed, next_pending_input, pause_input, resume_paused_inputs
@@ -45,6 +46,8 @@ class Worker:
     orchestrator: Orchestrator | None = None
     # Which accounts an owner has connected. By default, whatever the agent was built with.
     find_connected: Callable[[str], frozenset[ConnectorName]] = lambda owner_id: frozenset(ConnectorName)
+    # Deletes a person at the other services we use: connected accounts, browser, login.
+    erase_elsewhere: Callable[[str], None] = lambda user_id: None
     # Without any, spending is only recorded.
     spending_limits: SpendingLimits | None = None
     settings: Settings = field(default_factory=get_settings)
@@ -57,11 +60,12 @@ class Worker:
         return self.run_next_case() or scheduler_worked
 
     def run_scheduler_once(self) -> bool:
-        """Fire due timers and send queued emails. Returns True if there were any."""
+        """Fire due timers, send queued emails and finish deletions. Returns True if there were any."""
         resume_paused_inputs(self.database, self.spending_limits)
         timers_fired = fire_due_timers(self.database)
         emails_sent = deliver_pending(self.database, self.connector)
-        return timers_fired + emails_sent > 0
+        deletions_finished = finish_deletions(self.database, self.graph.checkpointer, self.erase_elsewhere)
+        return timers_fired + emails_sent + deletions_finished > 0
 
     def run_next_case(self) -> bool:
         """Claim one case and run its pending inputs. Returns False if no case was waiting."""
@@ -150,6 +154,7 @@ class Worker:
             return bool(
                 session.scalar(select(exists().where(InboxItem.status == InboxStatus.PENDING, ~has_paused_input(InboxItem.case_id))))
                 or session.scalar(select(exists().where(OutboxMessage.status == OutboxStatus.PENDING)))
+                or session.scalar(select(exists().where(is_due())))
             )
 
     def run_until_idle(self, max_passes: int = 50) -> None:

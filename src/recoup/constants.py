@@ -200,6 +200,11 @@ class SignInProblem(StrEnum):
     FAILED = "failed"
 
 
+class DeletionKind(StrEnum):
+    CASE = "case"
+    ACCOUNT = "account"
+
+
 class SpendingKind(StrEnum):
     MODEL = "model"
     BROWSER = "browser"

@@ -58,7 +58,8 @@ function standingOf(fact: Fact, now: number): string {
 }
 
 function WhereFrom({ fact }: { fact: Fact }) {
-  if (fact.source === FactSource.Settings || !fact.case_id) return "You added this here.";
+  if (fact.source === FactSource.Settings) return "You added this here.";
+  if (!fact.case_id) return "This came from a case you deleted.";
   const caseLink = <Link href={routes.case(fact.case_id)}>a case</Link>;
   if (fact.source === FactSource.Outside) return <>Your agent read this in {caseLink}, and you said yes.</>;
   return (

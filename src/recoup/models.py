@@ -311,3 +311,20 @@ class Spending(Base):
     # Millionths of a dollar.
     cost_micros: Mapped[int]
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
+class Deletion(Base):
+    """That something was deleted, and nothing about what was in it (see deletion.py)."""
+
+    __tablename__ = "deletions"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    # A DeletionKind.
+    kind: Mapped[str] = mapped_column(String(16))
+    # The id of the case or the person. Nothing else has these ids any more.
+    subject_id: Mapped[str] = mapped_column(String(64))
+    requested_by: Mapped[str] = mapped_column(String(64))
+    requested_at: Mapped[datetime] = mapped_column(default=utc_now)
+    not_before: Mapped[datetime]
+    # When the last of it was gone, also outside our own tables.
+    finished_at: Mapped[datetime | None] = mapped_column(default=None)

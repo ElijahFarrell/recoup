@@ -87,7 +87,9 @@ def deliver_pending(database: Database, connector: EmailConnector, limit: int = 
             continue
 
         with database.transaction() as session:
-            message = session.get_one(OutboxMessage, outbox_id)
+            message = session.get(OutboxMessage, outbox_id)
+            if message is None:
+                continue  # the user deleted the case while it went out
             message.status = OutboxStatus.SENT
             message.sent_at = utc_now()
             message.provider_message_id = receipt.provider_message_id
@@ -133,7 +135,9 @@ def _give_up_on_abandoned_sends(database: Database) -> None:
 
 def _record_send_failure(database: Database, outbox_id: int, error: Exception) -> None:
     with database.transaction() as session:
-        message = session.get_one(OutboxMessage, outbox_id)
+        message = session.get(OutboxMessage, outbox_id)
+        if message is None:
+            return  # the user deleted the case meanwhile
         message.last_error = f"{type(error).__name__}: {error}"[:2000]
         message.sent_at = None
         is_unsure = isinstance(error, DeliveryUnknown)

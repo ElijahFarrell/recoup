@@ -267,6 +267,7 @@ export const api = {
   getAllowance: () => request<Allowance>("/allowance"),
   listCases: () => request<RecoupCase[]>("/cases"),
   getCase: (caseId: string) => request<RecoupCase>(`/cases/${caseId}`),
+  deleteCase: (caseId: string) => request<void>(`/cases/${caseId}`, { method: "DELETE" }),
   createCase: ({ title, details, fileIds, mode }: { title: string; details: string; fileIds: string[]; mode: AgentMode }) =>
     request<RecoupCase>("/cases", {
       method: "POST",
@@ -298,6 +299,8 @@ export const api = {
     }),
   getAccount: () => request<Account>("/me"),
   signOut: () => request<{ url: string }>("/auth/logout", { method: "POST" }),
+  // Answers with where to go next, like signing out does.
+  deleteAccount: () => request<{ url: string }>("/me", { method: "DELETE" }),
   getBrowser: () => request<AgentBrowser>("/browser"),
   // Where to watch and use the case's browser. With a step, a browser that closed opens again on its page.
   viewBrowser: ({ caseId, stepId }: { caseId: string; stepId?: string }) =>

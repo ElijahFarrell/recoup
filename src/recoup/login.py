@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 from jwt.exceptions import PyJWKClientConnectionError
-from workos import WorkOSClient, WorkOSError
+from workos import NotFoundError, WorkOSClient, WorkOSError
 from workos.session import AuthenticateWithSessionCookieFailureReason as Failure
 from workos.session import seal_data, seal_session_from_auth_response, unseal_data
 
@@ -48,6 +48,7 @@ class Login(Protocol):
     def finish(self, *, code: str, state: str, attempt: str) -> SignedIn: ...
     def check(self, cookie: str) -> Session | None: ...
     def sign_out_url(self, cookie: str) -> str | None: ...
+    def delete_person(self, user_id: str) -> None: ...
 
 
 class WorkOSLogin:
@@ -116,6 +117,12 @@ class WorkOSLogin:
             return session.get_logout_url(return_to=self.web_url)
         except (ValueError, PyJWKClientConnectionError, OSError):
             return None  # already over
+
+    def delete_person(self, user_id: str) -> None:
+        try:
+            self.client.user_management.delete_user(user_id)
+        except NotFoundError:
+            pass  # already gone
 
     def _load(self, cookie: str):
         return self.client.user_management.load_sealed_session(session_data=cookie, cookie_password=self.cookie_key)

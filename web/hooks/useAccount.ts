@@ -16,3 +16,13 @@ export function useAccount() {
 export function useSignOut() {
   return useMutation({ mutationFn: api.signOut, onSuccess: ({ url }) => window.location.assign(url) });
 }
+
+export function useDeleteAccount() {
+  return useMutation({
+    mutationFn: api.deleteAccount,
+    onSuccess: ({ url }) => {
+      localStorage.clear(); // unsent drafts
+      window.location.assign(url);
+    },
+  });
+}

@@ -48,5 +48,6 @@ def resolve_model(model_spec: str) -> str | BaseChatModel:
         api_key=os.environ[PROVIDER_KEY_ENV[GATEWAY_PROVIDER]],
         # Every call on a case resends the prompt and conversation so far. Caching bills the
         # repeated part at the provider's cheaper cache-read rate.
-        extra_body={"providerOptions": {"gateway": {"caching": "auto"}}},
+        # With zeroDataRetention, the gateway only uses providers that keep nothing of what we send.
+        extra_body={"providerOptions": {"gateway": {"caching": "auto", "zeroDataRetention": True}}},
     )

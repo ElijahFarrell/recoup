@@ -11,7 +11,7 @@ from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
 from langgraph.types import Command, StateSnapshot
 from sqlalchemy import select
 
-from .agent.attached_files import message_with_files
+from .agent.attached_files import FILE_IDS_KEY, message_with_files
 from .agent.tools import RecoupContext
 from .approvals import record_interrupt, replace_pending
 from .constants import PLAYBOOK_FOR_CASE_TYPE, AgentMode, CaseType, ConnectorName, EventKind, InputKind, StepOutcome
@@ -114,7 +114,10 @@ def _message_events(message: BaseMessage) -> list[tuple[str, dict[str, Any], str
         events.append(
             (
                 EventKind.TOOL_RESULT,
-                {"name": message.name, "tool_call_id": message.tool_call_id, "content": content[:TOOL_RESULT_PREVIEW_CHARS]},
+                {
+                    "name": message.name, "tool_call_id": message.tool_call_id, "content": content[:TOOL_RESULT_PREVIEW_CHARS],
+                    "file_ids": message.additional_kwargs.get(FILE_IDS_KEY, []),
+                },
                 f"tool_result:{message.tool_call_id}",
             )
         )

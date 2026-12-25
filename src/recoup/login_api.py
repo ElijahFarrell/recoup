@@ -7,11 +7,12 @@ import asyncio
 from typing import Annotated, Any
 from urllib.parse import urlencode
 
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 
 from .constants import DEV_USER_ID, SignInProblem
 from .db import Database
+from .deletion import delete_account
 from .login import Login, LoginFailed, LoginUnavailable
 from .models import User
 from .people import add_person
@@ -67,7 +68,9 @@ def add_login(app: FastAPI, database: Database, login: Login | None, web_url: st
         if login is None:
             return {"name": "", "email": "", "can_sign_out": False}
         with database.transaction() as session:
-            user = session.get_one(User, user_id)
+            user = session.get(User, user_id)
+            if user is None:  # deleted, but still signed in on another device
+                raise HTTPException(401, "sign in first")
             return {"name": user.name, "email": user.email, "can_sign_out": True}
 
     if login is None:
@@ -92,6 +95,14 @@ def add_login(app: FastAPI, database: Database, login: Login | None, web_url: st
         set_cookie(response, SESSION_COOKIE, person.cookie, SESSION_SECONDS)
         response.delete_cookie(ATTEMPT_COOKIE)
         return response
+
+    @app.delete("/me")
+    def remove_account(user_id: CurrentUserId, request: Request, response: Response) -> dict[str, str]:
+        """Deletes everything. Returns where the browser should go next, like signing out."""
+        with database.transaction() as session:
+            delete_account(session, user_id)
+        response.delete_cookie(SESSION_COOKIE)
+        return {"url": login.sign_out_url(request.cookies[SESSION_COOKIE]) or web_url}
 
     @app.post("/auth/logout")
     def sign_out(request: Request, response: Response) -> dict[str, str]:

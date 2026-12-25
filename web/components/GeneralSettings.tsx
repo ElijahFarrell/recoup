@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { useAccount, useSignOut } from "@/hooks/useAccount";
+import { useAccount, useDeleteAccount, useSignOut } from "@/hooks/useAccount";
 import { useAllowance } from "@/hooks/useAllowance";
 import { useNewCaseMode } from "@/hooks/useNewCaseMode";
 import { useTheme } from "@/hooks/useTheme";
@@ -10,6 +10,7 @@ import { formatRenewalDate } from "@/lib/format";
 import { AccountAvatar } from "./AccountAvatar";
 import { AllowanceMeter } from "./AllowanceMeter";
 import { ChoiceGroup } from "./ChoiceGroup";
+import { ConfirmDeleteButton } from "./ConfirmDeleteButton";
 
 // Full access is left out: you give it to one case at a time.
 const DEFAULT_MODES = [AgentMode.Ask, AgentMode.Auto];
@@ -18,6 +19,7 @@ export function GeneralSettings() {
   const { account } = useAccount();
   const allowance = useAllowance();
   const signOut = useSignOut();
+  const deleteAccount = useDeleteAccount();
   const [theme, pickTheme] = useTheme();
   const [mode, pickMode] = useNewCaseMode();
 
@@ -48,11 +50,24 @@ export function GeneralSettings() {
         <SettingRow title="Appearance">
           <ChoiceGroup label="Appearance" choices={Object.values(Theme)} names={THEME_LABELS} picked={theme} onPick={pickTheme} />
         </SettingRow>
-        <SettingRow title="New cases start in" description={AGENT_MODE_LABELS[mode].description}>
+        <SettingRow title="New cases start in" description={`${AGENT_MODE_LABELS[mode].description} You can change it per case, and full access is only ever given to one case at a time.`}>
           <ChoiceGroup label="New cases start in" choices={DEFAULT_MODES} names={MODE_NAMES} picked={mode} onPick={pickMode} />
         </SettingRow>
+        {account?.can_sign_out && (
+          <SettingRow title="Delete account" description="Removes your cases, files, saved facts and connected accounts.">
+            <ConfirmDeleteButton
+              label="Delete account"
+              question="Delete your account?"
+              isPending={deleteAccount.isPending}
+              isError={deleteAccount.isError}
+              onConfirm={() => deleteAccount.mutate()}
+            >
+              All your cases, files and saved facts are deleted for good, your agents stop, and your connected accounts are disconnected. Emails already sent
+              stay in your email account.
+            </ConfirmDeleteButton>
+          </SettingRow>
+        )}
       </div>
-      <p className="text-muted-foreground">You can change the mode of any case while it runs. Full access is only ever given to one case at a time.</p>
     </div>
   );
 }

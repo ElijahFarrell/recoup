@@ -36,6 +36,7 @@ from .constants import (
     StepOutcome,
 )
 from .db import Database
+from .deletion import delete_case
 from .email.mailbox import Accounts
 from .email_scan import FindingAlreadyDecided, decide_finding, new_findings, scan_mailbox
 from .events import load_events_after
@@ -223,6 +224,11 @@ def create_app(
     def get_case(user_id: CurrentUserId, case_id: str, database: DatabaseDependency) -> dict[str, Any]:
         with database.transaction() as session:
             return case_to_dict(load_case(session, user_id, case_id))
+
+    @app.delete("/cases/{case_id}", status_code=204)
+    def remove_case(user_id: CurrentUserId, case_id: str, database: DatabaseDependency) -> None:
+        with database.transaction() as session:
+            delete_case(session, load_case(session, user_id, case_id), requested_by=user_id)
 
     @app.post("/cases/{case_id}/inputs", status_code=202)
     def add_input(user_id: CurrentUserId, case_id: str, body: CaseInputRequest, database: DatabaseDependency) -> dict[str, Any]:

@@ -62,6 +62,16 @@ def make_login(settings: Settings) -> WorkOSLogin | None:
     )
 
 
+def _erase_elsewhere(accounts: Accounts | None, browser: KernelBrowser | None, login: WorkOSLogin | None, user_id: str) -> None:
+    """The login goes last: until everything else is gone, a retry may still need to happen."""
+    if accounts:
+        accounts.connectors.disconnect_all(user_id)
+    if browser:
+        browser.forget_logins(user_id)
+    if login:
+        login.delete_person(user_id)
+
+
 def make_orchestrator(settings: Settings) -> Orchestrator:
     return Orchestrator(resolve_model(settings.model))
 
@@ -69,15 +79,17 @@ def make_orchestrator(settings: Settings) -> Orchestrator:
 def make_worker(settings: Settings, database: Database, *, run_scheduler: bool = True) -> Worker:
     accounts = make_accounts()
     limits = make_spending_limits(settings)
+    browser = make_browser(database, limits)
     connector: EmailConnector = GmailConnector(accounts.connectors) if accounts else FakeEmailConnector()
     graph = build_agent(
         checkpointer=make_checkpointer(settings.checkpoint_url),
         mailbox=accounts.mailbox if accounts else None,
         connectors=accounts.connectors if accounts else None,
-        browser=make_browser(database, limits),
+        browser=browser,
     )
     worker = Worker(
         database=database, graph=graph, connector=connector, orchestrator=make_orchestrator(settings),
+        erase_elsewhere=partial(_erase_elsewhere, accounts, browser, make_login(settings)),
         spending_limits=limits, settings=settings, run_scheduler=run_scheduler,
     )
     if accounts:
