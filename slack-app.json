@@ -1,0 +1,16 @@
+{
+  "display_information": { "name": "Recoup", "description": "Gets your money back, and asks before anything is sent.", "background_color": "#2334c9" },
+  "features": {
+    "app_home": { "home_tab_enabled": false, "messages_tab_enabled": true, "messages_tab_read_only_enabled": false },
+    "bot_user": { "display_name": "Recoup", "always_online": true }
+  },
+  "oauth_config": {
+    "redirect_urls": ["https://recoup-virid.vercel.app/api/slack/callback"],
+    "scopes": { "bot": ["chat:write", "files:read", "im:history", "im:write", "reactions:write"] }
+  },
+  "settings": {
+    "event_subscriptions": { "request_url": "https://recoup-virid.vercel.app/api/slack/events", "bot_events": ["app_uninstalled", "message.im"] },
+    "interactivity": { "is_enabled": true, "request_url": "https://recoup-virid.vercel.app/api/slack/actions" },
+    "org_deploy_enabled": false, "socket_mode_enabled": false, "token_rotation_enabled": false
+  }
+}

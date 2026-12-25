@@ -156,7 +156,7 @@ langgraph.json      for running the agent on LangSmith Deployment
 - `WEB_URL`: where you open Recoup.
 - `WORKOS_API_KEY`, `WORKOS_CLIENT_ID` and `SESSION_COOKIE_KEY` (optional locally, required on Vercel): signing in. Without them there is no login and everything belongs to one local user.
 - `PERSON_MONTHLY_DOLLARS`, `APP_DAILY_DOLLARS` and `UNLIMITED_EMAILS`: what each person may spend on models and browsers in a month (default $0.50), the whole app in a day ($1), and who has no limit. They only apply where people sign in.
-- `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, `SLACK_SIGNING_SECRET` and `ENCRYPTION_KEY` (optional): lets people open cases and approve emails from their direct messages in Slack. The app needs the bot scopes in [slack/client.py](src/recoup/slack/client.py), the events `message.im` and `app_uninstalled` at `/api/slack/events`, interactivity at `/api/slack/actions`, and the redirect URL `/api/slack/callback`.
+- `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, `SLACK_SIGNING_SECRET` and `ENCRYPTION_KEY` (optional): lets people open cases and approve emails from their direct messages in Slack. Make the app from [slack-app.json](slack-app.json), with your own address in its three URLs.
 - `EVENT_POLL_SECONDS`: how often a live stream checks for new events.
 - `RECOUP_API_URL`: where the CLI finds the API.
 - Optional LangSmith tracing variables.
