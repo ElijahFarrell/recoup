@@ -58,6 +58,9 @@ class Settings:
     app_daily_dollars: float = 1.00
     unlimited_emails: frozenset[str] = frozenset()
 
+    # Who reads people's feedback. Nobody, until it's set.
+    feedback_reader_email: str = ""
+
 
 @cache
 def get_settings() -> Settings:
@@ -74,4 +77,5 @@ def get_settings() -> Settings:
         person_monthly_dollars=float(os.environ.get("PERSON_MONTHLY_DOLLARS", defaults.person_monthly_dollars)),
         app_daily_dollars=float(os.environ.get("APP_DAILY_DOLLARS", defaults.app_daily_dollars)),
         unlimited_emails=frozenset(email.strip().lower() for email in os.environ.get("UNLIMITED_EMAILS", "").split(",") if email.strip()),
+        feedback_reader_email=os.environ.get("FEEDBACK_READER_EMAIL", "").strip().lower(),
     )

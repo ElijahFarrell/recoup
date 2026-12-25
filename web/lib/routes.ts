@@ -5,5 +5,7 @@ export const routes = {
   newCase: "/new",
   privacy: "/privacy",
   settings: (section: SettingsSection) => `/settings/${section}`,
+  reports: "/reports",
+  report: (reportId: string) => `/reports/${reportId}`,
   case: (caseId: string) => `/cases/${caseId}`,
 };

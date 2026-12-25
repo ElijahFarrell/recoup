@@ -62,7 +62,7 @@ export type TimelineEntry =
   | Entry<typeof TimelineEntryKind.EmailReceived, { fromAddress: string; subject: string; body: string }>
   | Entry<typeof TimelineEntryKind.FollowUpDue, { reason: string }>
   | AgentWorkEntry
-  | Entry<typeof TimelineEntryKind.AgentMessage, { text: string }>
+  | Entry<typeof TimelineEntryKind.AgentMessage, { text: string; seq: number }>
   | DraftEntry
   | DecisionEntry
   | Entry<typeof TimelineEntryKind.DraftWithdrawn, object>
@@ -164,7 +164,7 @@ export function buildTimeline(events: RecoupEvent[]): TimelineEntry[] {
         break;
 
       case EventKind.AgentMessage:
-        entries.push({ kind: TimelineEntryKind.AgentMessage, id, at, text: event.payload.text });
+        entries.push({ kind: TimelineEntryKind.AgentMessage, id, at, text: event.payload.text, seq: event.seq });
         break;
 
       case EventKind.ApprovalRequested: {

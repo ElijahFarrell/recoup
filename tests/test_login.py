@@ -76,11 +76,12 @@ def test_nobody_reaches_someone_elses_data(app, database):
             message_id="1", thread_id="1", received_at="now",
         ))
         session.add(RememberedFact(id="fact_alex", workspace_id=personal_workspace_id(ALEX), text="Your insurer is BlueCross.", can_change=True))
-    ids = {"case_id": case_id, "file_id": file_id, "approval_id": "apr_alex", "finding_id": "find_alex", "fact_id": "fact_alex", "step_id": "step", "name": "gmail"}
+    ids = {"case_id": case_id, "file_id": file_id, "approval_id": "apr_alex", "finding_id": "find_alex", "fact_id": "fact_alex", "step_id": "step", "name": "gmail",
+           "event_seq": "1", "report_id": "fb_alex"}
     bodies = {
         "/cases/{case_id}/inputs": {"text": "send it"}, "/cases/{case_id}/mode": {"mode": "full_access"}, "/approvals/{approval_id}": {"decision": "approve"},
         "/cases/{case_id}/steps/{step_id}": {"outcome": "done"}, "/findings/{finding_id}": {"decision": "open"},
-        "/memory/{fact_id}": {"text": "x", "can_change": False},
+        "/memory/{fact_id}": {"text": "x", "can_change": False}, "/cases/{case_id}/feedback/{event_seq}": {"rating": "down"},
     }
     # Playbooks are named by kind, not id: everyone has their own (tests/test_playbooks.py).
     # Deleting is silent about files that aren't yours; the file is checked below. Connector names aren't ids.
@@ -120,7 +121,7 @@ def test_signing_in_makes_a_person_and_lands_where_they_were_going(app):
     done = client.get("/auth/callback", params={"code": "user_new", "state": "s"})
     assert done.headers["location"] == f"{WEB_URL}/cases/case_1"
     assert "HttpOnly" in done.headers["set-cookie"] and "SameSite=lax" in done.headers["set-cookie"]
-    assert client.get("/me").json() == {"name": "user_new", "email": "user_new@test", "can_sign_out": True}
+    assert client.get("/me").json() == {"name": "user_new", "email": "user_new@test", "can_sign_out": True, "reads_reports": False}
 
 
 @pytest.mark.parametrize("elsewhere", ["https://evil.test", "//evil.test", "/\\evil.test", "/\t/evil.test"])

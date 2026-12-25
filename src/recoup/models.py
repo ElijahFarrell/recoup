@@ -343,6 +343,28 @@ class Deletion(Base):
     finished_at: Mapped[datetime | None] = mapped_column(default=None)
 
 
+class Feedback(Base):
+    """What someone thought of one message from the agent (see feedback.py)."""
+
+    __tablename__ = "feedback"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=lambda: new_id("fb"))
+    case_id: Mapped[str] = mapped_column(ForeignKey("cases.id"))
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    # The message: an `agent.message` event of the case.
+    event_seq: Mapped[int]
+    # up · down
+    rating: Mapped[str] = mapped_column(String(8))
+    note: Mapped[str] = mapped_column(Text, default="")
+    # The case up to that message, if they chose to share it.
+    shared_events: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON(none_as_null=True), default=None)
+    updated_at: Mapped[datetime] = mapped_column(default=utc_now)
+    # When whoever runs Recoup was told in Slack.
+    told_at: Mapped[datetime | None] = mapped_column(default=None)
+
+    __table_args__ = (UniqueConstraint("case_id", "event_seq", "user_id", name="uq_feedback_message_user"),)
+
+
 class SlackLink(Base):
     """Someone who uses Recoup from Slack too (see slack/)."""
 

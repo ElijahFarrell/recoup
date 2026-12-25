@@ -218,9 +218,17 @@ class SlackAction(StrEnum):
     REJECT = "reject"
     STEP_DONE = "step_done"
     STEP_STUCK = "step_stuck"
-    # These two only open a page.
+    # These only open a page.
     OPEN_CASE = "open_case"
     OPEN_PAGE = "open_page"
+    OPEN_REPORTS = "open_reports"
+
+
+class Rating(StrEnum):
+    """What someone thinks of a message from the agent."""
+
+    UP = "up"
+    DOWN = "down"
 
 
 class DeletionKind(StrEnum):

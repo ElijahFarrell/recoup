@@ -34,6 +34,7 @@ from .constants import (
     FindingDecision,
     InputKind,
     InputSource,
+    Rating,
     StepOutcome,
 )
 from .db import Database
@@ -42,6 +43,17 @@ from .email.mailbox import Accounts
 from .email_replies import collect_replies
 from .email_scan import FindingAlreadyDecided, decide_finding, new_findings, scan_mailbox
 from .events import load_events_after
+from .feedback import (
+    MAX_NOTE_CHARS,
+    FeedbackFields,
+    NothingToRate,
+    all_reports,
+    feedback_on,
+    feedback_to_dict,
+    give_feedback,
+    load_report,
+    take_back,
+)
 from .files import (
     MAX_FILE_BYTES,
     MAX_FILES_PER_MESSAGE,
@@ -61,7 +73,7 @@ from .memory import MAX_FACT_CHARS, FactRefused, add_fact, confirm_fact, edit_fa
 from .messages import receive_message
 from .models import Approval, Case, Finding, RememberedFact
 from .orchestrator import Orchestrator
-from .people import cases_seen_by, personal_workspace_id
+from .people import cases_seen_by, personal_workspace_id, reads_reports
 from .playbooks import MAX_PLAYBOOK_CHARS, playbooks_of, reset_playbook, save_playbook
 from .slack import SlackApp
 from .slack.api import add_slack
@@ -128,6 +140,12 @@ class FactRequest(BaseModel):
     can_change: bool = Field(description="Whether it may stop being true one day, like an insurer or an address.")
 
 
+class FeedbackRequest(BaseModel):
+    rating: Rating
+    note: str = Field(default="", max_length=MAX_NOTE_CHARS)
+    share_case: bool = Field(default=False, description="Keep a copy of the case up to this message for whoever runs Recoup.")
+
+
 class InboundEmailRequest(BaseModel):
     """Simulated inbound email. The Composio Gmail trigger will post the real thing."""
 
@@ -175,7 +193,7 @@ def create_app(
     settings = get_settings()
     app = FastAPI(title="Recoup API")
     app.state.database = database or Database(settings.database_url)
-    add_login(app, app.state.database, login, settings.web_url)
+    add_login(app, app.state.database, login, settings.web_url, settings.feedback_reader_email)
     add_slack(app, app.state.database, slack, settings.web_url)
 
     def get_database(request: Request) -> Database:
@@ -384,6 +402,46 @@ def create_app(
         except StepAlreadyFinished as error:
             raise HTTPException(409, "this step was already answered") from error
         return {"step_id": step_id, "outcome": body.outcome}
+
+    # ---------- feedback ----------
+
+    @app.get("/cases/{case_id}/feedback")
+    def list_feedback(user_id: CurrentUserId, case_id: str, database: DatabaseDependency) -> list[dict[str, Any]]:
+        with database.transaction() as session:
+            return [feedback_to_dict(feedback) for feedback in feedback_on(session, load_case(session, user_id, case_id).id, user_id)]
+
+    @app.put("/cases/{case_id}/feedback/{event_seq}")
+    def rate_message(user_id: CurrentUserId, case_id: str, event_seq: int, body: FeedbackRequest, database: DatabaseDependency) -> dict[str, Any]:
+        try:
+            with database.transaction() as session:
+                fields = FeedbackFields(rating=body.rating, note=body.note, share_case=body.share_case)
+                return feedback_to_dict(give_feedback(session, load_case(session, user_id, case_id), user_id, event_seq, fields))
+        except NothingToRate as error:
+            raise HTTPException(404, f"no message {event_seq} from the agent") from error
+
+    @app.delete("/cases/{case_id}/feedback/{event_seq}", status_code=204)
+    def remove_rating(user_id: CurrentUserId, case_id: str, event_seq: int, database: DatabaseDependency) -> None:
+        with database.transaction() as session:
+            take_back(session, load_case(session, user_id, case_id), user_id, event_seq)
+
+    def check_reads_reports(user_id: CurrentUserId, database: DatabaseDependency) -> None:
+        with database.transaction() as session:
+            if not reads_reports(session, user_id, settings.feedback_reader_email):
+                raise HTTPException(404, "no such page")
+
+    @app.get("/reports", dependencies=[Depends(check_reads_reports)])
+    def list_reports(database: DatabaseDependency) -> list[dict[str, Any]]:
+        """Everyone's feedback, for the one person who runs Recoup."""
+        with database.transaction() as session:
+            return all_reports(session)
+
+    @app.get("/reports/{report_id}", dependencies=[Depends(check_reads_reports)])
+    def get_report(report_id: str, database: DatabaseDependency) -> dict[str, Any]:
+        with database.transaction() as session:
+            report = load_report(session, report_id)
+            if report is None:
+                raise HTTPException(404, f"no report {report_id}")
+            return report
 
     # ---------- the agent's browser ----------
 

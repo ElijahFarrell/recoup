@@ -15,7 +15,7 @@ from .db import Database
 from .deletion import delete_account
 from .login import Login, LoginFailed, LoginUnavailable
 from .models import User
-from .people import add_person
+from .people import add_person, reads_reports
 
 SESSION_COOKIE = "recoup_session"
 ATTEMPT_COOKIE = "recoup_sign_in"
@@ -34,7 +34,7 @@ def _current_user_id(request: Request) -> str:
 CurrentUserId = Annotated[str, Depends(_current_user_id)]
 
 
-def add_login(app: FastAPI, database: Database, login: Login | None, web_url: str) -> None:
+def add_login(app: FastAPI, database: Database, login: Login | None, web_url: str, feedback_reader_email: str = "") -> None:
     """Without `login` (no WorkOS key), everyone is the dev user. That's for your own machine: the
     Vercel app refuses to start that way."""
 
@@ -67,12 +67,15 @@ def add_login(app: FastAPI, database: Database, login: Login | None, web_url: st
     @app.get("/me")
     def me(user_id: CurrentUserId) -> dict[str, Any]:
         if login is None:
-            return {"name": "", "email": "", "can_sign_out": False}
+            return {"name": "", "email": "", "can_sign_out": False, "reads_reports": False}
         with database.transaction() as session:
             user = session.get(User, user_id)
             if user is None:  # deleted, but still signed in on another device
                 raise HTTPException(401, "sign in first")
-            return {"name": user.name, "email": user.email, "can_sign_out": True}
+            return {
+                "name": user.name, "email": user.email, "can_sign_out": True,
+                "reads_reports": reads_reports(session, user_id, feedback_reader_email),
+            }
 
     if login is None:
         return

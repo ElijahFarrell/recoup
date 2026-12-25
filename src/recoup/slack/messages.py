@@ -74,6 +74,12 @@ def message_about(event: Event, log: CaseLog, *, with_title: bool) -> Message | 
     return Message(_escape(said.text[:MAX_NOTIFICATION_CHARS]), [*title, *said.blocks])
 
 
+def message_about_feedback(count: int, case_types: list[str], web_url: str) -> Message:
+    kinds = ", ".join(case_type.replace("_", " ") for case_type in case_types)
+    text = f"{count} new thumbs down. Kind of case: {kinds}."
+    return Message(text, [_section(text), _buttons(_link_button("Read it in Recoup", f"{web_url}/reports", SlackAction.OPEN_REPORTS))])
+
+
 def asks_in(event: Event, log: CaseLog) -> list[str]:
     """The ids of what a message about this event asks for."""
     return [id_of_ask(ask) for ask in log.run_ended_by(event) if ask.kind in ASKS] if event.kind in RUN_ENDS else []

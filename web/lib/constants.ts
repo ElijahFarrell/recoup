@@ -147,6 +147,20 @@ export const ConnectorName = {
 } as const;
 export type ConnectorName = ValueOf<typeof ConnectorName>;
 
+// What you think of a message from the agent.
+export const Rating = {
+  Up: "up",
+  Down: "down",
+} as const;
+export type Rating = ValueOf<typeof Rating>;
+
+export const RATING_LABELS: Record<Rating, { name: string; question: string }> = {
+  [Rating.Up]: { name: "Good answer", question: "What did it get right? (optional)" },
+  [Rating.Down]: { name: "Bad answer", question: "What went wrong? (optional)" },
+};
+
+export const MAX_FEEDBACK_NOTE_CHARS = 2_000;
+
 // The page someone chose to connect an account on. They come back to it.
 export const ConnectFrom = {
   Home: "home",

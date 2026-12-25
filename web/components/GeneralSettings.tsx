@@ -70,6 +70,13 @@ export function GeneralSettings() {
             <SlackButton isConnected={slack.connected} />
           </SettingRow>
         )}
+        {account?.reads_reports && (
+          <SettingRow title="Feedback" description="What people thought of their agents' answers. Only you can see this.">
+            <Link href={routes.reports} className={buttonVariants({ variant: "outline", size: "sm" })}>
+              Open
+            </Link>
+          </SettingRow>
+        )}
         <SettingRow title="Privacy" description="What Recoup keeps, who else handles it, and how to have it deleted.">
           <Link href={routes.privacy} className={buttonVariants({ variant: "outline", size: "sm" })}>
             Read

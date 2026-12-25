@@ -29,6 +29,12 @@ def add_person(session: Session, *, user_id: str, email: str, name: str) -> User
     return user
 
 
+def reads_reports(session: Session, user_id: str, reader_email: str) -> bool:
+    """Whether this is who runs Recoup, and gets to read people's feedback."""
+    user = session.get(User, user_id)
+    return bool(reader_email) and user is not None and user.email.lower() == reader_email
+
+
 def cases_seen_by(user_id: str) -> Select[tuple[Case]]:
     """Every read of a case for a person starts here. There is no other check."""
     return select(Case).where(Case.workspace_id.in_(select(WorkspaceMember.workspace_id).where(WorkspaceMember.user_id == user_id)))

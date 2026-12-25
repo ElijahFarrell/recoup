@@ -50,6 +50,7 @@ import { routes } from "@/lib/routes";
 import { AgentReply } from "./AgentReply";
 import { SentFiles } from "./AttachmentList";
 import { EmailDraft } from "./EmailDraft";
+import { ReplyFeedback } from "./ReplyFeedback";
 
 // Older entries fold away so a weeks-long case still opens on what's recent.
 const RECENT_ENTRY_COUNT = 40;
@@ -58,9 +59,12 @@ const RECENT_ENTRY_COUNT = 40;
 // one then swaps the guess for the real height, and Firefox and Safari jump by the difference.
 const ALWAYS_LAID_OUT = "[content-visibility:visible]";
 
+// With `ratedCaseId`, each reply of that case's agent can be rated.
+type TimelineProps = { entries: TimelineEntry[]; now: number; ratedCaseId?: string };
+
 // The case so far: what people said as messages, what the agent did as trace lines between them.
 // Renders MessageScrollerItems, so it must sit inside a MessageScrollerContent.
-export function Timeline({ entries, now }: { entries: TimelineEntry[]; now: number }) {
+export function Timeline({ entries, now, ratedCaseId }: TimelineProps) {
   const [showEverything, setShowEverything] = useState(false);
   const hiddenCount = showEverything ? 0 : Math.max(0, entries.length - RECENT_ENTRY_COUNT);
   const days = groupEntriesByDay(entries.slice(hiddenCount));
@@ -86,7 +90,7 @@ export function Timeline({ entries, now }: { entries: TimelineEntry[]; now: numb
               title={formatFullDateTime(entry.at)}
               className={ALWAYS_LAID_OUT}
             >
-              <EntryBody entry={entry} now={now} />
+              <EntryBody entry={entry} now={now} ratedCaseId={ratedCaseId} />
             </MessageScrollerItem>
           ))}
         </section>
@@ -95,7 +99,7 @@ export function Timeline({ entries, now }: { entries: TimelineEntry[]; now: numb
   );
 }
 
-function EntryBody({ entry, now }: { entry: TimelineEntry; now: number }) {
+function EntryBody({ entry, now, ratedCaseId }: { entry: TimelineEntry; now: number; ratedCaseId?: string }) {
   switch (entry.kind) {
     case TimelineEntryKind.CaseOpened:
       return <EventLine icon={FolderOpenIcon} title={TIMELINE_LABELS[entry.kind]} />;
@@ -161,7 +165,7 @@ function EntryBody({ entry, now }: { entry: TimelineEntry; now: number }) {
       );
 
     case TimelineEntryKind.AgentMessage:
-      return <AgentReply text={entry.text} />;
+      return <AgentReply text={entry.text}>{ratedCaseId && <ReplyFeedback caseId={ratedCaseId} eventSeq={entry.seq} />}</AgentReply>;
 
     case TimelineEntryKind.EmailReceived:
       return (

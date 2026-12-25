@@ -22,6 +22,7 @@ A chat agent lives for one request. A case lives for weeks: approvals wait for d
 - **Memory has a source.** What you typed is saved. What the agent read in an email waits for your yes. Facts go stale, and old ones are checked with you before they're used. [memory.py](src/recoup/memory.py)
 - **Delete means everywhere.** Deleting a case or an account removes every row in one transaction, then the agent's checkpoints, connected accounts, saved browser sign-ins and the login, retried until each is gone. What stays is a record of what was deleted and when, and what it cost to run, with nothing that was in it. [deletion.py](src/recoup/deletion.py)
 - **Nobody can run up the bill.** Every model call is priced and checked against the person's monthly allowance before it's made, subagents included. At the limit a case pauses at its last checkpoint and later continues from there. [spending.py](src/recoup/spending.py)
+- **Feedback without reading people's cases.** A thumbs down reaches whoever runs Recoup with the note and the names of the tools used. The case comes along only if its owner shares a copy, which stops at that message and leaves out files. [feedback.py](src/recoup/feedback.py)
 - **The event log is the UI.** Every screen streams it, and reconnecting picks up from the last event. [events.py](src/recoup/events.py)
 - **Graded on 67 simulated cases** with the real model, a simulated mailbox and a clock that skips weeks ahead. [evals/](evals/README.md)
 

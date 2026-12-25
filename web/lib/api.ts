@@ -8,6 +8,7 @@ import {
   type CaseType,
   ConnectFrom,
   type ConnectorName,
+  type Rating,
   Decision,
   EventKind,
   type FindingDecision,
@@ -44,7 +45,27 @@ export type ActionRequest = {
 };
 
 // `can_sign_out` is false when the server has no login: everything belongs to one local user.
-export type Account = { name: string; email: string; can_sign_out: boolean };
+// `reads_reports`: this is who runs Recoup.
+export type Account = { name: string; email: string; can_sign_out: boolean; reads_reports: boolean };
+
+// `share_case` leaves a copy of the case, up to that message, with whoever runs Recoup.
+export type FeedbackFields = { rating: Rating; note: string; share_case: boolean };
+export type Feedback = FeedbackFields & { event_seq: number };
+
+// Someone's feedback, as whoever runs Recoup sees it.
+export type Report = {
+  id: string;
+  rating: Rating;
+  note: string;
+  person: string;
+  case_type: CaseType;
+  // The names of the tools the agent had used just before.
+  tools: string[];
+  is_shared: boolean;
+  updated_at: string;
+};
+// `events` is null unless the case was shared.
+export type ReportWithCase = Report & { events: RecoupEvent[] | null };
 
 // `used_percent` is null for someone without a limit.
 export type Allowance = { used_percent: number | null; renews_at: string };
@@ -301,6 +322,12 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ outcome, note: note || null, source: InputSource.Web }),
     }),
+  listFeedback: (caseId: string) => request<Feedback[]>(`/cases/${caseId}/feedback`),
+  giveFeedback: (caseId: string, eventSeq: number, fields: FeedbackFields) =>
+    request<Feedback>(`/cases/${caseId}/feedback/${eventSeq}`, { method: "PUT", body: JSON.stringify(fields) }),
+  takeBackFeedback: (caseId: string, eventSeq: number) => request<void>(`/cases/${caseId}/feedback/${eventSeq}`, { method: "DELETE" }),
+  listReports: () => request<Report[]>("/reports"),
+  getReport: (reportId: string) => request<ReportWithCase>(`/reports/${reportId}`),
   getAccount: () => request<Account>("/me"),
   signOut: () => request<{ url: string }>("/auth/logout", { method: "POST" }),
   // Answers with where to go next, like signing out does.

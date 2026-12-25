@@ -78,7 +78,7 @@ export function CaseScreen({ caseId }: { caseId: string }) {
               <MessageScroller className="flex-1">
                 <MessageScrollerViewport>
                   <MessageScrollerContent className="mx-auto w-full max-w-3xl px-4 py-6">
-                    <Timeline entries={digest.timeline} now={now} />
+                    <Timeline entries={digest.timeline} now={now} ratedCaseId={caseId} />
                     <LiveReply caseId={caseId} />
                     <StepList steps={digest.pendingSteps} onShowBrowser={browserPanel.show} />
                     <FactProposals caseId={caseId} />

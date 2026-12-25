@@ -30,7 +30,7 @@ from .models import Case, InboxItem, OutboxMessage
 from .orchestrator import Orchestrator
 from .outbox import deliver_pending
 from .runner import run_input
-from .slack import SlackApp, deliver_to_slack
+from .slack import SlackApp, deliver_to_slack, tell_about_feedback
 from .sorting import sort_new_case
 from .spending import LimitReached, SpendingLimits, SpendingMeter
 from .timers import fire_due_timers
@@ -68,6 +68,7 @@ class Worker:
         timers_fired = fire_due_timers(self.database)
         emails_sent = deliver_pending(self.database, self.connector)
         slack_messages_sent = deliver_to_slack(self.database, self.slack, self.settings.web_url)
+        slack_messages_sent += tell_about_feedback(self.database, self.slack, self.settings.feedback_reader_email, self.settings.web_url)
         deletions_finished = finish_deletions(self.database, self.graph.checkpointer, self.erase_elsewhere)
         return timers_fired + emails_sent + slack_messages_sent + deletions_finished > 0
 

@@ -13,6 +13,9 @@ export const queryKeys = {
   findings: ["findings"] as const,
   replyCheck: ["reply-check"] as const,
   case: (caseId: string) => ["case", caseId] as const,
+  feedback: (caseId: string) => ["feedback", caseId] as const,
+  reports: ["reports"] as const,
+  report: (reportId: string) => ["reports", reportId] as const,
   liveReply: (caseId: string) => ["live-reply", caseId] as const,
   caseEvents: (caseId: string) => ["case-events", caseId] as const,
 };
