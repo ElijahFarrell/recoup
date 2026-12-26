@@ -32,6 +32,7 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
       "Connecting an account is your choice, and Recoup never sees its password. It searches your email for what belongs to a case. If Gmail is connected, it also looks once a day for charges you may want back and asks you about them, and it checks the conversations it started for answers.",
       "It only sends an email after you've said OK to that exact email. The one exception is a case you gave full access.",
       "Emails and files that a case needed are kept with the case. The rest of your mailbox isn't copied.",
+      "When a website wants you to sign in, you can give Recoup your password for it. Recoup types it into that website once and doesn't keep it, and the AI never sees it. You stay signed in there until you forget the logins on the Connectors page.",
     ],
   },
   {

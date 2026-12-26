@@ -13,6 +13,7 @@ import { STEP_OUTCOME_LABELS, StepOutcome } from "@/lib/constants";
 import { routes } from "@/lib/routes";
 import { ConnectCard } from "./ConnectCard";
 import { ShowBrowserButton } from "./ShowBrowserButton";
+import { SignInCard } from "./SignInCard";
 
 type StepListProps = {
   steps: PendingStep[];
@@ -24,6 +25,8 @@ type StepListProps = {
 
 // Things only you can do, like a form behind your login. The agent waits to hear how it went.
 export function StepList({ steps, caseContexts, onShowBrowser }: StepListProps) {
+  // Sign-ins you'd rather do on the page itself.
+  const [byHand, setByHand] = useState<string[]>([]);
   if (steps.length === 0) return null;
   return (
     <section className="flex flex-col gap-3" aria-label="Steps for you">
@@ -31,6 +34,13 @@ export function StepList({ steps, caseContexts, onShowBrowser }: StepListProps) 
       {steps.map((step) => {
         const caseTitle = caseContexts?.[step.caseId]?.title;
         if (step.connector) return <ConnectCard key={step.stepId} step={step} connector={step.connector} caseTitle={caseTitle} />;
+        if (step.signIn && !byHand.includes(step.stepId)) {
+          const useBrowser = () => {
+            setByHand([...byHand, step.stepId]);
+            onShowBrowser?.();
+          };
+          return <SignInCard key={step.stepId} step={step} signIn={step.signIn} caseTitle={caseTitle} onUseBrowser={useBrowser} />;
+        }
         return <StepCard key={step.stepId} step={step} caseTitle={caseTitle} onShowBrowser={onShowBrowser} />;
       })}
     </section>

@@ -6,15 +6,17 @@ or a web address, or to write to someone. The model doesn't get to decide about 
 
 import json
 import re
-from urllib.parse import unquote_plus
+from collections.abc import Iterable
+from urllib.parse import unquote, unquote_plus
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .constants import EventKind
-from .memory import facts_of, is_current, specifics_of
+from .constants import EventKind, InputKind, SiteSource
+from .memory import facts_of, is_current, specifics_of, texts_by_user
 from .models import Case, Event, InboxItem, OutboxMessage, User
 
+_HOST = re.compile(r"(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]+", re.I)
 ADDRESS = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 # Pages write "help [at] acme [dot] com" to hide it from robots.
 _SPELLED_OUT = ((re.compile(r"\s*[\[(]\s*at\s*[\])]\s*", re.I), "@"), (re.compile(r"\s*[\[(]\s*dot\s*[\])]\s*", re.I), "."))
@@ -67,3 +69,25 @@ def is_address_from_web(session: Session, case_id: str, address: str) -> bool:
         return False
     written_to = session.scalars(select(OutboxMessage.to_address).where(OutboxMessage.case_id == case_id))
     return address not in {recipient.lower() for recipient in written_to}
+
+
+def find_site_source(session: Session, case_id: str, site: str, findings: Iterable[tuple[SiteSource | None, str]]) -> SiteSource | None:
+    """Where the agent has a website from, or None if the user named it or the agent knew it.
+    `findings` is what it read in this case, oldest first: the first mention counts."""
+    if any(_mentions(text, site) for text in texts_by_user(session, case_id)):
+        return None
+    emails = session.scalars(select(InboxItem.payload).where(InboxItem.case_id == case_id, InboxItem.kind == InputKind.EMAIL_RECEIVED))
+    if any(_mentions(json.dumps(email), site) for email in emails):
+        return SiteSource.EMAIL
+    return next((source for source, text in findings if _mentions(text, site)), None)
+
+
+def _mentions(text: str, site: str) -> bool:
+    return any(_main_domain(host) == _main_domain(site) for host in _HOST.findall(unquote(text)))
+
+
+def _main_domain(host: str) -> str:
+    """acme.com for login.acme.com. A guess, only good enough for a hint."""
+    labels = host.lower().split(".")
+    has_country_ending = len(labels) > 2 and len(labels[-1]) == 2 and len(labels[-2]) <= 3  # acme.co.uk
+    return ".".join(labels[-3 if has_country_ending else -2 :])

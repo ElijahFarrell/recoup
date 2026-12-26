@@ -26,6 +26,9 @@ from .attached_files import FILE_IDS_KEY
 from .tools import RecoupContext
 
 MAX_SEARCH_RESULTS = 10
+MAIL_TOOL_NAMES = {
+    "search_mailbox", "read_email_thread", "read_email_attachment", "search_outlook", "read_outlook_email", "read_outlook_attachment",
+}
 
 
 def make_mailbox_tools(mailbox: Mailbox) -> list[BaseTool]:

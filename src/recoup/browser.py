@@ -2,8 +2,8 @@
 
 This is the only file that knows about Kernel. Each user has one browser and one profile. The
 profile keeps the sites they signed in to, encrypted at Kernel, so they sign in once. They type
-passwords themselves, in the live view. What they type never comes back through here: `read`
-blanks out password and card fields before the page's text leaves the browser.
+passwords in the live view, or on a card in Recoup that `sign_in` types in for them. Neither comes
+back out: `read` blanks out password and card fields before the page's text leaves the browser.
 
 One case uses a user's browser at a time. Two browsers saving to one profile would overwrite
 each other's sign-ins.
@@ -16,6 +16,8 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from kernel import APIConnectionError, APIStatusError, ConflictError, Kernel, KernelError, NotFoundError
+
+from .login_form import FIND_LOGIN_FORM_JS, Credentials, LoginForm, SignInAttempt, form_from, sign_in_js
 
 # Counted from the last activity. A browser nobody uses for 10 seconds sleeps, and sleeping is free,
 # so this can be long enough for the user to find their password.
@@ -175,6 +177,16 @@ return {};
             raise _explained(error) from error
         return view.url
 
+    def find_login_form(self, owner_id: str, case_id: str) -> LoginForm | None:
+        return form_from(self._run(self._session_id(owner_id, case_id), FIND_LOGIN_FORM_JS).get("form"))
+
+    def sign_in(self, owner_id: str, case_id: str, site: str, credentials: Credentials) -> SignInAttempt:
+        """Type the user's own credentials into the login form, if the page is still on `site`."""
+        result = self._run(self._session_id(owner_id, case_id), sign_in_js(site, credentials), hide_error=True)
+        if "typed" not in result:
+            raise BrowserOutcomeUnknown("the page stopped responding while signing in. Look at the page.")
+        return SignInAttempt(was_typed=result["typed"], form=form_from(result["form"]))
+
     def has_logins(self, owner_id: str) -> bool:
         try:
             self.client.profiles.retrieve(_name_for(owner_id))
@@ -227,11 +239,14 @@ return {};
             raise BrowserError("the page was still changing. Look at it again.")
         return Page(url=page["url"], title=page["title"], text=page["text"])
 
-    def _run(self, session_id: str, code: str) -> dict[str, Any]:
+    def _run(self, session_id: str, code: str, hide_error: bool = False) -> dict[str, Any]:
+        """`hide_error` is for code with a secret in it, because an error can quote the code."""
         try:
             response = self.client.browsers.playwright.execute(session_id, code=code, timeout_sec=CALL_TIMEOUT_SECONDS)
         except KernelError as error:
             raise _explained(error) from error
+        if not response.success and hide_error:
+            return {}
         if not response.success:
             raise BrowserError((response.error or "the page didn't respond").splitlines()[0][:300])
         return response.result if isinstance(response.result, dict) else {}

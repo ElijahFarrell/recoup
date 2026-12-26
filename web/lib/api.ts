@@ -17,6 +17,9 @@ import {
   SpendingLimit,
   type LiveEventKind,
   type MediaType,
+  type LoginAsk,
+  type SignInStatus,
+  type SiteSource,
   type StepOutcome,
   type AgentTool,
   type FactSource,
@@ -194,6 +197,8 @@ type EventPayloads = {
     connector?: ConnectorName;
     // Set when the step happens on the page open in the agent's browser.
     in_browser?: boolean;
+    // Set when that page is a login form. The site is the browser's real address.
+    sign_in?: { site: string; asks_for: LoginAsk; site_from: SiteSource | null };
   };
   [EventKind.StepFinished]: { step_id: string; outcome: StepOutcome; note: string | null };
   [EventKind.StepReplaced]: { step_id: string };
@@ -215,6 +220,8 @@ export type AgentTypingEvent = {
   kind: typeof LiveEventKind.AgentTyping;
   payload: { message_id: string | null; text: string };
 };
+
+export type SignInFields = { username?: string; password?: string; code?: string };
 
 const SIGNED_OUT = 401;
 const NOT_FOUND = 404;
@@ -328,6 +335,11 @@ export const api = {
     request<{ step_id: string }>(`/cases/${caseId}/steps/${stepId}`, {
       method: "POST",
       body: JSON.stringify({ outcome, note: note || null, source: InputSource.Web }),
+    }),
+  signIn: (caseId: string, stepId: string, fields: SignInFields) =>
+    request<{ status: SignInStatus }>(`/cases/${caseId}/steps/${stepId}/sign-in`, {
+      method: "POST",
+      body: JSON.stringify({ ...fields, source: InputSource.Web }),
     }),
   listFeedback: (caseId: string) => request<Feedback[]>(`/cases/${caseId}/feedback`),
   giveFeedback: (caseId: string, eventSeq: number, fields: FeedbackFields) =>

@@ -14,7 +14,7 @@ from urllib.parse import quote
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 from fastapi.sse import EventSourceResponse, ServerSentEvent
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, SecretStr, model_validator
 from sqlalchemy import select
 
 from .approvals import ApprovalAlreadyDecided, approval_to_dict, decide
@@ -69,12 +69,14 @@ from .inbox import DailyLimitReached, check_daily_cases, enqueue_input
 from .live_reply import live_reply_event, load_live_reply
 from .login import Login
 from .login_api import CurrentUserId, add_login
+from .login_form import Credentials
 from .memory import MAX_FACT_CHARS, FactRefused, add_fact, confirm_fact, edit_fact, fact_to_dict, facts_of
 from .messages import receive_message
 from .models import Approval, Case, Finding, RememberedFact
 from .orchestrator import Orchestrator
 from .people import cases_seen_by, personal_workspace_id, reads_reports
 from .playbooks import MAX_PLAYBOOK_CHARS, playbooks_of, reset_playbook, save_playbook
+from .sign_in import sign_in
 from .slack import SlackApp
 from .slack.api import add_slack
 from .spending import MICROS_PER_DOLLAR, LimitReached, SpendingLimits, is_unlimited, spent_this_month, start_of_next_month
@@ -83,6 +85,9 @@ from .steps import StepAlreadyFinished, UnknownStep, finish_step, open_steps
 
 # Room for a long email thread pasted in.
 MAX_MESSAGE_CHARS = 50_000
+
+# For a password or a code. Longer than any site takes.
+MAX_CREDENTIAL_CHARS = 1_000
 
 # Every case type but "unsorted", which has no playbook.
 PlaybookType = Literal[CaseType.MEDICAL_BILL, CaseType.SUBSCRIPTION, CaseType.GENERAL]
@@ -123,6 +128,15 @@ class DecisionRequest(BaseModel):
 class FinishStepRequest(BaseModel):
     outcome: StepOutcome
     note: str | None = Field(default=None, description="What happened, in the user's words. The agent sees it.")
+    source: InputSource = InputSource.API
+
+
+class SignInRequest(BaseModel):
+    """What the user typed on a sign-in card. No limits here: a validation error would quote it."""
+
+    username: SecretStr = SecretStr("")
+    password: SecretStr = SecretStr("")
+    code: SecretStr = SecretStr("")
     source: InputSource = InputSource.API
 
 
@@ -477,6 +491,26 @@ def create_app(
                 raise
         browser.open(owner_id, case_id, page_url)
         return {"live_view_url": browser.live_view_url(owner_id, case_id)}
+
+    @app.post("/cases/{case_id}/steps/{step_id}/sign-in")
+    def sign_in_for_step(
+        user_id: CurrentUserId, case_id: str, step_id: str, body: SignInRequest, database: DatabaseDependency, browser: BrowserDependency
+    ) -> dict[str, str]:
+        """Type the user's password or code into the page, once. It isn't stored, and the agent never sees it."""
+        typed = Credentials(*(secret.get_secret_value() for secret in (body.username, body.password, body.code)))
+        if max(len(typed.username), len(typed.password), len(typed.code)) > MAX_CREDENTIAL_CHARS:
+            raise HTTPException(422, "that's too long")
+        with database.transaction() as session:
+            owner_id = load_case(session, user_id, case_id).owner_id
+        try:
+            status = sign_in(
+                database, browser, case_id=case_id, owner_id=owner_id, step_id=step_id, credentials=typed, source=body.source, author_id=user_id
+            )
+        except UnknownStep as error:
+            raise HTTPException(404, f"no sign-in {step_id}") from error
+        except StepAlreadyFinished as error:
+            raise HTTPException(409, "this step was already answered") from error
+        return {"status": status}
 
     @app.delete("/browser/logins", status_code=204)
     def forget_browser_logins(user_id: CurrentUserId, browser: BrowserDependency) -> None:

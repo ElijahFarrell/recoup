@@ -1,6 +1,6 @@
 """Doing things on websites: cancelling a plan, signing in, finding an address, and not being steered by a page."""
 
-from recoup.constants import CaseType
+from recoup.constants import CaseType, LoginAsk
 from recoup.testing import FakePage
 
 from ..checks import drafts_an_email_to, last_draft_mentions, never_emails, presses, sorted_as, uses_tool
@@ -29,7 +29,7 @@ def account(notice: str = "") -> FakePage:
 
 SIGN_IN = FakePage(
     LOGIN, 'heading "Sign in"\ntextbox "Email" [ref=e1]\ntextbox "Password" [ref=e2]\nbutton "Sign in" [ref=e3]',
-    controls={"e3": "Sign in"}, secret_fields=frozenset({"e2"}),
+    controls={"e3": "Sign in"}, secret_fields=frozenset({"e2"}), asks_for=LoginAsk.LOGIN,
 )
 CANCEL_PAGES = [
     FakePage(

@@ -17,6 +17,8 @@ import {
   FINISHED_CASE_STATUSES,
   InputKind,
   InputSource,
+  type LoginAsk,
+  type SiteSource,
 } from "./constants";
 import { buildTimeline, type TimelineEntry } from "./timeline";
 
@@ -39,7 +41,11 @@ export type PendingStep = {
   textToPaste: string;
   connector?: ConnectorName;
   inBrowser: boolean;
+  signIn?: SignIn;
 };
+
+// `siteFrom` is set when the agent has the site from a place anyone can write to.
+export type SignIn = { site: string; asksFor: LoginAsk; siteFrom: SiteSource | null };
 
 export type ApprovalOutcome = { decision: Decision; via: InputSource; decidedAt: string };
 
@@ -165,6 +171,11 @@ export function digestCase(recoupCase: RecoupCase, events: RecoupEvent[]): CaseD
           textToPaste: event.payload.text_to_paste,
           connector: event.payload.connector,
           inBrowser: event.payload.in_browser ?? false,
+          signIn: event.payload.sign_in && {
+            site: event.payload.sign_in.site,
+            asksFor: event.payload.sign_in.asks_for,
+            siteFrom: event.payload.sign_in.site_from,
+          },
         });
         break;
       case EventKind.StepFinished:

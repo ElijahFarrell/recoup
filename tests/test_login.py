@@ -80,7 +80,7 @@ def test_nobody_reaches_someone_elses_data(app, database):
            "event_seq": "1", "report_id": "fb_alex"}
     bodies = {
         "/cases/{case_id}/inputs": {"text": "send it"}, "/cases/{case_id}/mode": {"mode": "full_access"}, "/approvals/{approval_id}": {"decision": "approve"},
-        "/cases/{case_id}/steps/{step_id}": {"outcome": "done"}, "/findings/{finding_id}": {"decision": "open"},
+        "/cases/{case_id}/steps/{step_id}": {"outcome": "done"}, "/cases/{case_id}/steps/{step_id}/sign-in": {"password": "x"}, "/findings/{finding_id}": {"decision": "open"},
         "/memory/{fact_id}": {"text": "x", "can_change": False}, "/cases/{case_id}/feedback/{event_seq}": {"rating": "down"},
     }
     # Playbooks are named by kind, not id: everyone has their own (tests/test_playbooks.py).

@@ -126,6 +126,30 @@ class StepOutcome(StrEnum):
     STUCK = "stuck"
 
 
+class LoginAsk(StrEnum):
+    """What a website's login form wants. LOGIN also covers one that asks for the password on its next page."""
+
+    LOGIN = "login"
+    PASSWORD = "password"
+    CODE = "code"
+
+
+class SiteSource(StrEnum):
+    """Where the agent has a website from, when it's a place an attacker can write to."""
+
+    EMAIL = "email"
+    WEB = "web"
+
+
+class SignInStatus(StrEnum):
+    """What became of a password or code the user gave on a sign-in card."""
+
+    SIGNED_IN = "signed_in"  # the form is gone, and the agent goes on
+    ASKED_AGAIN = "asked_again"  # a new card took this one's place: for a code, or for another site
+    REJECTED = "rejected"
+    NO_FORM = "no_form"  # nothing was typed
+
+
 class OutboxStatus(StrEnum):
     PENDING = "pending"
     SENDING = "sending"  # one relay has claimed it and is talking to the provider

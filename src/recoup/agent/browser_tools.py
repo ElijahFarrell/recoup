@@ -7,7 +7,7 @@ What may happen without asking is decided here and in graph.py, not by the model
 """
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import Protocol
 
 from langchain.tools import ToolRuntime, tool
@@ -17,13 +17,17 @@ from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
 from ..browser import BrowserBusy, BrowserError, BrowserOutcomeUnknown, Control, Page, site_of
-from ..constants import AgentMode, ApprovalStatus, EventKind
+from ..constants import AgentMode, ApprovalStatus, EventKind, SiteSource
 from ..db import utc_now
 from ..events import append_event, has_event
 from ..leases import assert_lease_held
+from ..login_form import LoginForm
 from ..models import Approval, Case
+from ..sign_in import sign_in_step
 from ..steps import open_steps, suggest_step
-from ..web_safety import find_personal_detail
+from ..web_safety import find_personal_detail, find_site_source
+from .connector_tools import MAIL_TOOL_NAMES
+from .search_tool import SEARCH_TOOL_NAME
 from .tools import RecoupContext
 
 MAX_PAGE_CHARS = 10_000
@@ -48,6 +52,7 @@ class Browser(Protocol):
     def find_control(self, owner_id: str, case_id: str, ref: str) -> Control: ...
     def click(self, owner_id: str, case_id: str, ref: str, control: Control) -> None: ...
     def fill_in(self, owner_id: str, case_id: str, values: dict[str, str]) -> None: ...
+    def find_login_form(self, owner_id: str, case_id: str) -> LoginForm | None: ...
     def close(self, owner_id: str) -> None: ...
 
 
@@ -162,24 +167,28 @@ def make_browser_tools(browser: Browser) -> list[BaseTool]:
 
     @tool
     def hand_over_browser(title: str, instructions: str, runtime: ToolRuntime[RecoupContext]) -> str:
-        """Let the user use the open page themselves: to sign in, type a password, a code or card details, or
-        get past an "are you human" check. They see the page next to the chat, with a Done button, and you hear back.
+        """Let the user do something on the open page: sign in, type a password, a code or card details, or
+        get past an "are you human" check. On a login page, call this before you fill in anything. They get
+        a card to sign in with, or the page itself next to the chat, and you hear back.
 
         Args:
             title: What to do in a few words, e.g. "Sign in to Streamly".
-            instructions: What to do there and what you'll do next. One or two sentences.
+            instructions: Why, and what you'll do next: "Then I can cancel your plan." One or two sentences.
         """
         context = runtime.context
         if problem := _find_pacing_problem(runtime):
             return f"Not handed over: {problem}"
         try:
-            page = browser.read(_owner_id(runtime), context.case_id)
+            owner_id = _owner_id(runtime)
+            page = browser.read(owner_id, context.case_id)
+            form = browser.find_login_form(owner_id, context.case_id)
         except BrowserError as error:
             return f"Not handed over: {error}"
+        step = {"title": title, "instructions": instructions, "url": page.url, "text_to_paste": "", "in_browser": True}
         with context.database.transaction() as session:
             suggest_step(
                 session, case_id=context.case_id, step_id=runtime.tool_call_id, claim=context.claim,
-                step={"title": title, "instructions": instructions, "url": page.url, "text_to_paste": "", "in_browser": True},
+                step=sign_in_step(step, form, find_site_source(session, context.case_id, form.site, _read_so_far(runtime))) if form else step,
             )
         return (
             "The user can use the page now. Leave the browser alone until you hear back, then use look_at_page. "
@@ -201,6 +210,18 @@ def _is_in_conversation(runtime: ToolRuntime[RecoupContext], url: str) -> bool:
     """True if the agent was given exactly this address. Then opening it tells the site nothing new."""
     given = [message for message in runtime.state["messages"] if isinstance(message, HumanMessage | ToolMessage)]
     return any(url in str(message.content) for message in given)
+
+
+def _read_so_far(runtime: ToolRuntime[RecoupContext]) -> Iterator[tuple[SiteSource | None, str]]:
+    """What the agent read in emails and on the web, oldest first. An address it opened comes without a source:
+    if nothing before mentioned it, the agent knew it."""
+    for message in runtime.state["messages"]:
+        if isinstance(message, AIMessage):
+            yield from ((None, str(call["args"].get("url", ""))) for call in message.tool_calls if call["name"] == "open_page")
+        elif isinstance(message, ToolMessage) and message.name in MAIL_TOOL_NAMES:
+            yield SiteSource.EMAIL, str(message.content)
+        elif isinstance(message, ToolMessage) and message.name in {SEARCH_TOOL_NAME, *BROWSER_TOOL_NAMES}:
+            yield SiteSource.WEB, str(message.content)
 
 
 def _title_if_using_browser(session: Session, case_id: str) -> str | None:

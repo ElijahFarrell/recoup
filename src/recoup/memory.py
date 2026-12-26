@@ -204,10 +204,10 @@ def _is_card_number(digits: list[int]) -> bool:
 
 def _user_wrote(session: Session, case_id: str, quote: str, since: datetime | None = None) -> bool:
     wanted = _plain(quote)
-    return bool(wanted) and any(f" {wanted} " in f" {_plain(text)} " for text in _texts_by_user(session, case_id, since))
+    return bool(wanted) and any(f" {wanted} " in f" {_plain(text)} " for text in texts_by_user(session, case_id, since))
 
 
-def _texts_by_user(session: Session, case_id: str, since: datetime | None = None) -> list[str]:
+def texts_by_user(session: Session, case_id: str, since: datetime | None = None) -> list[str]:
     """Everything the user typed into this case. Not emails, files, or what Recoup wrote for them."""
     query = select(InboxItem).where(InboxItem.case_id == case_id)
     if since:
@@ -277,7 +277,7 @@ def stale_facts_used(session: Session, case_id: str, email: Mapping[str, Any]) -
     stale = [fact for fact in facts_of(session, _workspace_of(session, case_id)) if is_stale(fact)]
     if not stale or was_shown(session, case_id, email):
         return []
-    said_here = _words(" ".join(_texts_by_user(session, case_id)))
+    said_here = _words(" ".join(texts_by_user(session, case_id)))
     email_words = _email_words(email)
     return [fact for fact in stale if _words_used(fact, email_words) - said_here]
 

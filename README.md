@@ -21,6 +21,7 @@ A chat agent lives for one request. A case lives for weeks: approvals wait for d
 - **Permission is checked where the action happens.** The agent can't talk its way past your approval: `send_email` looks for it in the database. An eval caught a run where the pause alone wasn't enough. [tools.py](src/recoup/agent/tools.py)
 - **Reading the web is kept apart from your case.** Web pages can carry planted instructions, so a separate model call reads them. It sees the question and the pages, never the case, and has no tools. Code refuses a search with your details in it, and a draft says when its address came from the web. [web_safety.py](src/recoup/web_safety.py)
 - **Memory has a source.** What you typed is saved. What the agent read in an email waits for your yes. Facts go stale, and old ones are checked with you before they're used. [memory.py](src/recoup/memory.py)
+- **The agent never has your password.** You type it on a card, and Recoup types it into the website once, only if the browser's address is still the site the card named. It's in one request and never in the database, the event log or the conversation. [sign_in.py](src/recoup/sign_in.py), [login_form.py](src/recoup/login_form.py)
 - **Delete means everywhere.** Deleting a case or an account removes every row in one transaction, then the agent's checkpoints, connected accounts, saved browser sign-ins and the login, retried until each is gone. What stays is a record of what was deleted and when, and what it cost to run, with nothing that was in it. [deletion.py](src/recoup/deletion.py)
 - **Nobody can run up the bill.** Every model call is priced and checked against the person's monthly allowance before it's made, subagents included. At the limit a case pauses at its last checkpoint and later continues from there. [spending.py](src/recoup/spending.py)
 - **Feedback without reading people's cases.** A thumbs down reaches whoever runs Recoup with the note and the names of the tools used. The case comes along only if its owner shares a copy, which stops at that message and leaves out files. [feedback.py](src/recoup/feedback.py)
@@ -123,6 +124,8 @@ src/recoup/
   steps.py          things only the user can do
   connectors.py     connected accounts, through Composio
   browser.py        the agent's web browser, through Kernel
+  sign_in.py        the sign-in card: a password goes to the website, not to the agent
+  login_form.py     finds and fills in a website's login form
   web_search.py     web searches, read by a model that never sees the case
   web_safety.py     what may go out to the web, and which addresses came from it
   features.py       feature flags, in WorkOS

@@ -12,9 +12,10 @@ from langchain_core.outputs import ChatGenerationChunk
 
 from .browser import BrowserBusy, BrowserError, Control, NoPageOpen, Page, site_of
 from .cases import open_case
-from .constants import DEV_USER_ID, CaseType, InputKind, InputSource
+from .constants import DEV_USER_ID, CaseType, InputKind, InputSource, LoginAsk
 from .db import Database
 from .inbox import enqueue_input
+from .login_form import Credentials, LoginForm, SignInAttempt
 from .people import add_person, personal_workspace_id
 
 CRASH = "__crash__"
@@ -104,6 +105,10 @@ class FakePage:
     leads_to: dict[str, str] = field(default_factory=dict)
     # Fields only the user may fill in.
     secret_fields: frozenset[str] = frozenset()
+    # A login form: what it asks for, what it accepts, and where that leads.
+    asks_for: LoginAsk | None = None
+    accepts: Credentials | None = None
+    lets_in_to: str = ""
 
 
 class FakeWebSearch:
@@ -159,6 +164,18 @@ class FakeBrowser:
         if self._page().secret_fields & values.keys():
             raise BrowserError("nothing filled in: that's for a password. Only the user types those: use hand_over_browser.")
         self.typed |= values
+
+    def find_login_form(self, owner_id: str, case_id: str) -> LoginForm | None:
+        page = self._page()
+        return LoginForm(site_of(page.url), page.asks_for) if page.asks_for else None
+
+    def sign_in(self, owner_id: str, case_id: str, site: str, credentials: Credentials) -> SignInAttempt:
+        page = self._page()
+        if page.asks_for is None or site_of(page.url) != site:
+            return SignInAttempt(was_typed=False, form=self.find_login_form(owner_id, case_id))
+        if credentials == page.accepts:
+            self.current = self.pages[page.lets_in_to]
+        return SignInAttempt(was_typed=True, form=self.find_login_form(owner_id, case_id))
 
     def close(self, owner_id: str) -> None:
         self.current = self.held_by = None

@@ -139,6 +139,30 @@ export const StepOutcome = {
 } as const;
 export type StepOutcome = ValueOf<typeof StepOutcome>;
 
+// What a website's login form asks for. Login also covers one with the password on its next page.
+export const LoginAsk = {
+  Login: "login",
+  Password: "password",
+  Code: "code",
+} as const;
+export type LoginAsk = ValueOf<typeof LoginAsk>;
+
+// Where the agent has a website from, when it's a place anyone can write to.
+export const SiteSource = {
+  Email: "email",
+  Web: "web",
+} as const;
+export type SiteSource = ValueOf<typeof SiteSource>;
+
+export const SignInStatus = {
+  SignedIn: "signed_in",
+  // A new card is on its way: for a code, or for another site.
+  AskedAgain: "asked_again",
+  Rejected: "rejected",
+  NoForm: "no_form",
+} as const;
+export type SignInStatus = ValueOf<typeof SignInStatus>;
+
 export const ConnectorName = {
   Gmail: "gmail",
   Outlook: "outlook",
@@ -465,6 +489,17 @@ export const MAX_FACT_CHARS = 200;
 export const STEP_OUTCOME_LABELS: Record<StepOutcome, string> = {
   [StepOutcome.Done]: "Done",
   [StepOutcome.Stuck]: "I got stuck",
+};
+
+export const SITE_SOURCE_WARNINGS: Record<SiteSource, string> = {
+  [SiteSource.Email]: "Your agent has this site from an email. Check that it's the real one before you sign in.",
+  [SiteSource.Web]: "Your agent found this site on the web. Check that it's the real one before you sign in.",
+};
+
+export const SIGN_IN_PROBLEMS: Partial<Record<SignInStatus | "failed", string>> = {
+  [SignInStatus.Rejected]: "The site didn't accept that. Try again, or use the browser yourself to see why.",
+  [SignInStatus.NoForm]: "The page isn't asking for this any more, so nothing was typed. Use the browser yourself to see it.",
+  failed: "Couldn't reach the page. Try again, or use the browser yourself.",
 };
 
 // What the agent hears when you turn down a connect card.
