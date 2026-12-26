@@ -173,18 +173,31 @@ def test_a_conversation_is_found_in_whichever_account_has_it(connectors):
 # ---------- sending ----------
 
 
-@pytest.mark.parametrize("agent_picks, shown", [("", HOME), (WORK, WORK), ("attacker@evil.example", HOME)])
-def test_the_draft_says_where_it_goes_out_from(database, client, composio, play, agent_picks, shown):
-    case_id, worker = play([send(from_address=agent_picks), reply("Sent.")])
+@pytest.mark.parametrize("address, account_id", [(HOME, "home"), (WORK, "work")])
+def test_the_draft_says_where_it_goes_out_from(database, client, composio, play, address, account_id):
+    case_id, worker = play([send(from_address=address), reply("Sent.")])
     draft = asked(database, case_id)
-    assert draft["from_address"] == shown and draft["from_options"] == [HOME, WORK]
+    assert draft["from_address"] == address and draft["from_options"] == [HOME, WORK]
     client.post(f"/approvals/{draft['approval_id']}", json={"decision": "approve"})
     worker.run_until_idle()
-    assert composio.sent == [("home" if shown == HOME else "work", "GMAIL_SEND_EMAIL")]
+    assert composio.sent == [(account_id, "GMAIL_SEND_EMAIL")]
+
+
+@pytest.mark.parametrize("agent_picks", ["", "attacker@evil.example"])
+def test_a_draft_without_one_of_their_mailboxes_goes_back_to_the_agent(database, play, agent_picks):
+    case_id, _ = play([send(from_address=agent_picks), send("send_2", from_address=WORK), reply("Sent.")])
+    requests = [event["payload"]["from_address"] for event in load_events_after(database, case_id, 0) if event["kind"] == EventKind.APPROVAL_REQUESTED]
+    assert requests == [WORK]
+
+
+def test_with_one_mailbox_the_agent_need_not_say(database, client, play):
+    client.delete("/connectors/gmail", params={"address": WORK})
+    case_id, _ = play([send(), reply("Sent.")])
+    assert asked(database, case_id)["from_address"] == HOME
 
 
 def test_the_user_can_pick_another_account_and_the_conversation_stays_there(database, client, composio, play, connectors):
-    case_id, worker = play([send(), reply("Sent."), send("send_2", subject="Second request"), reply("Sent again.")])
+    case_id, worker = play([send(from_address=HOME), reply("Sent."), send("send_2", subject="Second request"), reply("Sent again.")])
     approval_id = asked(database, case_id)["approval_id"]
     assert client.post(f"/approvals/{approval_id}", json={"decision": "approve", "from_address": "x@y.example"}).status_code == 422
     assert client.post(f"/approvals/{approval_id}", json={"decision": "approve", "from_address": WORK}).status_code == 202

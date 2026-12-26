@@ -65,9 +65,15 @@ def find_draft_problem(context: RecoupContext, to_address: str, subject: str, bo
         return f"it still has the placeholder {placeholder.group()}. Fill it in, or leave that part out."
     with context.database.transaction() as session:
         try:
-            pick_sender(session, context.case_id, to_address, from_address)
+            sender = pick_sender(session, context.case_id, to_address, from_address)
         except MailboxGone as gone:
             return str(gone)
+        # Left to itself, the model skips from_address, and the default would go out unnoticed.
+        if len(sender.options) > 1 and from_address not in sender.options:
+            return (
+                f"the user has several mailboxes: {', '.join(sender.options)}. Call send_email again with from_address: the `mailbox` "
+                f"the receipt or bill is in, or {sender.address}, their default, if it's in none of them."
+            )
         stale = stale_facts_used(session, context.case_id, {"to_address": to_address, "subject": subject, "body": body})
     if stale:
         facts = "; ".join(f"{fact.id}: {fact.text}" for fact in stale)
@@ -115,8 +121,8 @@ def send_email(to_address: str, subject: str, body: str, runtime: ToolRuntime[Re
         to_address: Recipient email address.
         subject: Subject line. Include the account or claim number when there is one.
         body: Plain-text body, written in the user's voice and signed with their name.
-        from_address: If they connected several mailboxes: the `mailbox` the receipt or bill is in, or the one they
-            asked for. Leave it empty if you don't know. They can change it when they approve.
+        from_address: Needed if they connected several mailboxes: the `mailbox` the receipt or bill is in, or the one
+            they asked for. They can change it when they approve.
     """
     if problem := find_draft_problem(runtime.context, to_address, subject, body, from_address):
         return f"Not sent, and the user didn't see it: {problem}"
