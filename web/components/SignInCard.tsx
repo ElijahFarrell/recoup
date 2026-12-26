@@ -21,7 +21,7 @@ export function SignInCard({ step, signIn: { site, asksFor, siteFrom }, caseTitl
   const isCode = asksFor === LoginAsk.Code;
 
   return (
-    <form onSubmit={submit} autoComplete="off">
+    <form onSubmit={submit}>
       <Card size="sm">
         <CardHeader>
           <CardTitle className="wrap-anywhere">
@@ -44,13 +44,16 @@ export function SignInCard({ step, signIn: { site, asksFor, siteFrom }, caseTitl
               <AlertDescription>{SITE_SOURCE_WARNINGS[siteFrom]}</AlertDescription>
             </Alert>
           )}
-          {asksFor === LoginAsk.Login && <Field label="Email or username" name="username" isDisabled={isBusy} />}
+          {asksFor === LoginAsk.Login && <Field label="Email or username" name="username" isDisabled={isBusy} autoComplete="username" />}
           {isCode ? (
             <Field label="Code" name="code" isDisabled={isBusy} isSecret inputMode="numeric" autoComplete="one-time-code" />
           ) : (
-            <Field label="Password" name="password" isDisabled={isBusy} isSecret type="password" />
+            <Field label="Password" name="password" isDisabled={isBusy} isSecret type="password" autoComplete="current-password" />
           )}
-          <p className="text-xs text-muted-foreground">Used once, then forgotten. Your agent never sees it.</p>
+          <p className="text-xs text-muted-foreground">
+            Used once, then forgotten. Your agent never sees it.
+            {!isCode && " If your browser offers to save it, say no, or it will fill it in here for other sites too."}
+          </p>
           {problem && (
             <p role="alert" className="text-destructive">
               {problem}
