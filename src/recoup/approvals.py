@@ -25,6 +25,8 @@ from .events import append_event
 from .inbox import enqueue_input
 from .memory import words_from_memory
 from .models import Approval
+from .outbox import find_conversation
+from .web_safety import is_address_from_web
 
 
 class ApprovalAlreadyDecided(Exception):
@@ -43,6 +45,9 @@ def record_interrupt(session: Session, case_id: str, interrupt_id: str, tool_app
     )
     session.add(approval)
     session.flush()
+    args = tool_approval["args"]
+    to_address = args.get("to_address", "")  # only emails have one
+    conversation = find_conversation(session, case_id, to_address)
     append_event(
         session,
         case_id,
@@ -51,7 +56,10 @@ def record_interrupt(session: Session, case_id: str, interrupt_id: str, tool_app
             "approval_id": approval.id,
             "action_requests": approval.action_requests,
             # Which words come from memory, so the user can check them before they approve.
-            "from_memory": words_from_memory(session, case_id, tool_approval["args"]),
+            "from_memory": words_from_memory(session, case_id, args),
+            "address_from_web": is_address_from_web(session, case_id, to_address),
+            # The subject it really goes out under, if it's a reply.
+            "reply_subject": f"Re: {conversation.subject.removeprefix('Re: ')}" if conversation else None,
         },
     )
     return approval

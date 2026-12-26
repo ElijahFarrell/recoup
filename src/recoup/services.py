@@ -8,20 +8,22 @@ from kernel import Kernel
 from workos import WorkOSClient
 
 from .agent import build_agent
-from .agent.model import resolve_model
+from .agent.model import missing_key_env, resolve_model
 from .checkpointing import make_checkpointer
 from .api import create_app
 from .browser import KernelBrowser
-from .config import Settings, get_settings
+from .config import DEFAULT_MODEL, Settings, get_settings
 from .connectors import Connectors, make_composio_client
 from .db import Database
 from .email import EmailConnector, FakeEmailConnector, GmailConnector
 from .email.mailbox import Accounts, GmailMailbox
+from .features import WorkOSFeatures
 from .login import WorkOSLogin
 from .orchestrator import Orchestrator
 from .slack import SlackApp
 from .slack.links import disconnect as disconnect_slack
 from .spending import MODEL_PRICES, SpendingLimits, charge_for_browser
+from .web_search import GatewaySearch
 from .worker import Worker
 
 COMPOSIO_KEY_ENV = "COMPOSIO_API_KEY"
@@ -52,6 +54,17 @@ def make_spending_limits(settings: Settings) -> SpendingLimits | None:
     if settings.model.split(":", 1)[1] not in MODEL_PRICES:
         raise RuntimeError(f"add the price of {settings.model} to spending.py: without it, nobody's limit would ever be reached")
     return SpendingLimits(settings.person_monthly_dollars, settings.app_daily_dollars, settings.unlimited_emails)
+
+
+def make_web_search() -> GatewaySearch | None:
+    """None without a gateway key. Then the agent can't search the web."""
+    return None if missing_key_env(DEFAULT_MODEL) else GatewaySearch()
+
+
+def make_features() -> WorkOSFeatures | None:
+    """None without a WorkOS key. Then every feature is on."""
+    api_key = os.environ.get(WORKOS_KEY_ENV)
+    return WorkOSFeatures(WorkOSClient(api_key=api_key, client_id=os.environ["WORKOS_CLIENT_ID"])) if api_key else None
 
 
 def make_login(settings: Settings) -> WorkOSLogin | None:
@@ -104,6 +117,7 @@ def make_worker(settings: Settings, database: Database, *, run_scheduler: bool =
         mailbox=accounts.mailbox if accounts else None,
         connectors=accounts.connectors if accounts else None,
         browser=browser,
+        web_search=make_web_search(),
     )
     worker = Worker(
         database=database, graph=graph, connector=connector, orchestrator=make_orchestrator(settings),
@@ -112,6 +126,8 @@ def make_worker(settings: Settings, database: Database, *, run_scheduler: bool =
     )
     if accounts:
         worker.find_connected = accounts.connectors.connected
+    if features := make_features():
+        worker.find_features = features.for_person
     return worker
 
 

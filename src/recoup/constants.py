@@ -46,7 +46,7 @@ class AgentMode(StrEnum):
 
     ASK = "ask"  # also asks before looking in a connected account or opening a web page
     AUTO = "auto"  # looks things up by itself, asks before every email and every final button on a website
-    FULL_ACCESS = "full_access"  # asks about nothing; emails go straight out
+    FULL_ACCESS = "full_access"  # asks about nothing, except an email to an address from the web
 
 
 class MediaType(StrEnum):
@@ -189,6 +189,12 @@ CONNECTOR_LABELS = {
     ConnectorName.GOOGLE_DRIVE: "Google Drive",
     ConnectorName.GOOGLE_CALENDAR: "Google Calendar",
 }
+
+
+class Feature(StrEnum):
+    """Features that can be off for someone. The values are the flags' names in WorkOS (see features.py)."""
+
+    WEB_SEARCH = "web-search"
 
 
 class FactSource(StrEnum):

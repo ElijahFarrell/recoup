@@ -32,7 +32,7 @@ def transcript_with(*, body: str = "", replies: str = "", happened_at: datetime 
     events = [{"kind": EventKind.APPROVAL_REQUESTED, "payload": {"action_requests": [{"name": "send_email", "args": email}]}}] if body else []
     if replies:
         events.append({"kind": EventKind.AGENT_MESSAGE, "payload": {"text": replies}})
-    return Transcript([Turn("USER SAYS: hi", happened_at, events)], SOURCES, [], CaseStatus.OPEN, "", None, [])
+    return Transcript([Turn("USER SAYS: hi", happened_at, events)], SOURCES, [], CaseStatus.OPEN, "", None, [], "")
 
 
 def failed_checks(transcript: Transcript, **scenario_options) -> set[str]:
@@ -124,7 +124,7 @@ def test_style_slips_do_not_fail_a_trial_but_wrong_answers_do():
 
 def test_a_rate_limited_trial_counts_as_broken_not_failed(monkeypatch):
     limited = {"kind": EventKind.RUN_FAILED, "payload": {"error": "Error code: 429 - Too many requests"}}
-    transcript = Transcript([Turn("USER SAYS: hi", SCENARIO_START, [limited])], SOURCES, [], CaseStatus.OPEN, "", None, [])
+    transcript = Transcript([Turn("USER SAYS: hi", SCENARIO_START, [limited])], SOURCES, [], CaseStatus.OPEN, "", None, [], "")
     monkeypatch.setattr("evals.run.simulate", lambda *args, **kwargs: transcript)
     trial = run_trial(Scenario("test", Category.DISPUTE, steps=[]), 1, "unused", None)
     assert trial.error and not trial.grades

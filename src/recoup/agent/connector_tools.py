@@ -17,7 +17,7 @@ from langchain_core.messages import ToolMessage
 from langchain_core.tools import BaseTool
 
 from ..connectors import ConnectorError, Connectors, ReadAction
-from ..constants import CONNECTOR_LABELS, ConnectorName, MediaType
+from ..constants import CONNECTOR_LABELS, ConnectorName, Feature, MediaType
 from ..email.mailbox import BODY_CHARS, Mailbox, MailboxEmail
 from ..files import FileRejected, keep_file
 from ..models import Case
@@ -200,17 +200,18 @@ def ask_to_connect(account: ConnectorName, reason: str, runtime: ToolRuntime[Rec
     return "The user can see the card now. You'll hear when it's connected, or if they'd rather not."
 
 
-class ConnectedToolsOnly(AgentMiddleware):
-    """Shows the model a connector's tools only while its user has that account connected."""
+class AvailableToolsOnly(AgentMiddleware):
+    """Shows the model a tool only while its user has the account connected, or the feature switched on, that it needs."""
 
     def wrap_model_call(self, request, handler):
-        connected = request.runtime.context.connected
-        tools = [offered for offered in request.tools if _connector_of(offered) in (None, *connected)]
-        return handler(request.override(tools=tools))
+        context = request.runtime.context
+        available = {None, *context.connected, *context.features}
+        return handler(request.override(tools=[offered for offered in request.tools if _needs(offered) in available]))
 
 
-def _connector_of(offered: BaseTool | dict[str, Any]) -> ConnectorName | None:
-    return (offered.extras or {}).get("connector") if isinstance(offered, BaseTool) else None
+def _needs(offered: BaseTool | dict[str, Any]) -> ConnectorName | Feature | None:
+    extras = (offered.extras or {}) if isinstance(offered, BaseTool) else {}
+    return extras.get("connector") or extras.get("feature")
 
 
 def _outlook_email(message: dict[str, Any]) -> dict[str, Any]:

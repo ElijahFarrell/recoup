@@ -173,8 +173,15 @@ type EventPayloads = {
   [EventKind.AgentMessage]: { text: string };
   [EventKind.ToolCalled]: { name: string; args: Record<string, unknown>; tool_call_id: string };
   [EventKind.ToolResult]: { name: string; tool_call_id: string; content: string };
-  // `from_memory` is missing on drafts from before there was memory.
-  [EventKind.ApprovalRequested]: { approval_id: string; action_requests: ActionRequest[]; from_memory?: WordsFromMemory[] };
+  // The optional ones are missing on older drafts.
+  [EventKind.ApprovalRequested]: {
+    approval_id: string;
+    action_requests: ActionRequest[];
+    from_memory?: WordsFromMemory[];
+    address_from_web?: boolean;
+    // Set when it goes out as a reply, under that conversation's subject.
+    reply_subject?: string | null;
+  };
   [EventKind.ApprovalDecided]: { approval_id: string; decision: Decision; via: InputSource };
   [EventKind.ApprovalReplaced]: { approval_id: string };
   [EventKind.StepSuggested]: {

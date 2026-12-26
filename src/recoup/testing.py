@@ -106,6 +106,18 @@ class FakePage:
     secret_fields: frozenset[str] = frozenset()
 
 
+class FakeWebSearch:
+    """Answers every question with the same text, and records what was asked."""
+
+    def __init__(self, answer: str) -> None:
+        self.answer = answer
+        self.questions: list[str] = []
+
+    def search(self, question: str) -> str:
+        self.questions.append(question)
+        return self.answer
+
+
 class FakeBrowser:
     """A browser that only knows a few pages. Records what was pressed and typed."""
 

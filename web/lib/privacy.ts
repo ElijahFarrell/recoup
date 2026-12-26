@@ -48,6 +48,7 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
     title: "Who else handles it",
     paragraphs: [
       "Recoup uses third-party providers for hosting, signing in, connecting your accounts, browsing websites and AI. Each one gets only what its part needs.",
+      "To look something up on the web, such as a company's support address, Recoup sends a short question. Before it goes out, Recoup checks it for your name, email address, and account or phone numbers, and stops it if one is in there.",
       "The AI providers read your case to write its next step, and only ones that keep nothing afterwards are used.",
     ],
   },

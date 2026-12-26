@@ -16,8 +16,8 @@ description: A subscription, free trial or membership that was forgotten, charge
 ## 3. Ask whoever took the money
 - Billed by Apple: only Apple refunds it. Step: https://reportaproblem.apple.com, "Request a refund". Apple usually answers within 48 hours.
 - Billed by Google Play: step: https://play.google.com/store/account/orderhistory, "Report a problem". Within 48 hours of the charge Google may refund it; after that, ask the app's developer.
-- Billed by the service itself: email its support if you know the address. If there's only a web form or chat, use ask_user_to_do with the message ready to paste.
-- Never guess a support address or a link. If you don't have the real one from a receipt, the user or this playbook, ask the user or give a step without a link.
+- Billed by the service itself: email its support if you know or can look up the address. If there's only a web form or chat, use ask_user_to_do with the message ready to paste.
+- Never guess a support address or a link. If you don't have the real one from a receipt, the user, this playbook or the company's own website, ask the user or give a step without a link.
 
 ## 4. What to say
 - Under 120 words: the account email, the charge and its date, the ask (a refund of that charge) and the reason.

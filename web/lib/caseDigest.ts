@@ -25,6 +25,8 @@ export type PendingApproval = {
   caseId: string;
   actionRequests: ActionRequest[];
   fromMemory: WordsFromMemory[];
+  isAddressFromWeb: boolean;
+  replySubject: string | null;
   requestedAt: string;
 };
 
@@ -137,6 +139,8 @@ export function digestCase(recoupCase: RecoupCase, events: RecoupEvent[]): CaseD
           caseId: recoupCase.id,
           actionRequests: event.payload.action_requests,
           fromMemory: event.payload.from_memory ?? [],
+          isAddressFromWeb: event.payload.address_from_web ?? false,
+          replySubject: event.payload.reply_subject ?? null,
           requestedAt: event.created_at,
         });
         break;

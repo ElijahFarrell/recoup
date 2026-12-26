@@ -10,17 +10,18 @@ when the relay can't tell whether an email went out, it never tries again by its
 
 import hashlib
 from datetime import timedelta
+from email.utils import parseaddr
 
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from .cases import set_case_status
-from .constants import CaseStatus, EventKind, OutboxStatus
+from .constants import CaseStatus, EventKind, InputKind, OutboxStatus
 from .db import Database, insert_once, utc_now
 from .email import DeliveryUnknown, EmailConnector, OutgoingEmail
 from .events import append_event
 from .leases import Claim, assert_lease_held
-from .models import Case, OutboxMessage
+from .models import Case, InboxItem, OutboxMessage
 
 MAX_SEND_ATTEMPTS = 5
 SEND_TIMEOUT = timedelta(minutes=5)
@@ -54,6 +55,25 @@ def queue_email(
     if inserted:
         append_event(session, case_id, EventKind.EMAIL_QUEUED, {"outbox_id": message.id, "to": to_address, "subject": subject})
     return message
+
+
+def find_conversation(session: Session, case_id: str, to_address: str) -> OutboxMessage | None:
+    """The email that started this case's latest conversation with an address, or None.
+
+    Only one the address is already in: a reply quotes the message before it.
+    """
+    address = to_address.strip().lower()
+    if not address:
+        return None
+    ours = session.scalars(
+        select(OutboxMessage).where(OutboxMessage.case_id == case_id, OutboxMessage.thread_id.is_not(None)).order_by(OutboxMessage.id)
+    ).all()
+    received = session.scalars(
+        select(InboxItem.payload).where(InboxItem.case_id == case_id, InboxItem.kind == InputKind.EMAIL_RECEIVED).order_by(InboxItem.id)
+    )
+    threads = [message.thread_id for message in ours if message.to_address.lower() == address]
+    threads += [email["thread_id"] for email in received if email.get("thread_id") and parseaddr(email["from_address"])[1].lower() == address]
+    return next((message for message in ours if message.thread_id == threads[-1]), None) if threads else None
 
 
 def deliver_pending(database: Database, connector: EmailConnector, limit: int = 20) -> int:
@@ -115,12 +135,14 @@ def _claim(database: Database, outbox_id: int) -> tuple[OutgoingEmail, str] | No
         if not claimed:
             return None
         message = session.get_one(OutboxMessage, outbox_id)
+        conversation = find_conversation(session, message.case_id, message.to_address)
         email = OutgoingEmail(
             case_id=message.case_id,
             owner_id=session.get_one(Case, message.case_id).owner_id,
             to_address=message.to_address,
             subject=message.subject,
             body=message.body,
+            thread_id=conversation.thread_id if conversation else None,
         )
         return email, message.idempotency_key
 

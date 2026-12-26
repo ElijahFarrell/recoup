@@ -12,9 +12,11 @@ from langgraph.types import Command, StateSnapshot
 from sqlalchemy import select
 
 from .agent.attached_files import FILE_IDS_KEY, message_with_files
+from .agent.browser_tools import BROWSER_TOOL_NAMES
+from .agent.search_tool import SEARCH_TOOL_NAME
 from .agent.tools import RecoupContext
 from .approvals import record_interrupt, replace_pending
-from .constants import PLAYBOOK_FOR_CASE_TYPE, AgentMode, CaseType, ConnectorName, EventKind, InputKind, StepOutcome
+from .constants import PLAYBOOK_FOR_CASE_TYPE, AgentMode, CaseType, ConnectorName, EventKind, Feature, InputKind, StepOutcome
 from .db import Database
 from .events import append_event
 from .leases import Claim, assert_lease_held
@@ -22,8 +24,10 @@ from .live_reply import LiveReplyWriter, clear_live_reply
 from .models import Case, Event, InboxItem
 from .playbooks import PLAYBOOKS_ROUTE, playbook_files
 from .spending import SpendingMeter
+from .web_safety import addresses_in
 
 TOOL_RESULT_PREVIEW_CHARS = 600
+WEB_TOOL_NAMES = {SEARCH_TOOL_NAME, *BROWSER_TOOL_NAMES}
 
 STEP_OUTCOME_TEXT = {
     StepOutcome.DONE: "The user says they did it.",
@@ -120,6 +124,8 @@ def _message_events(message: BaseMessage) -> list[tuple[str, dict[str, Any], str
                 {
                     "name": message.name, "tool_call_id": message.tool_call_id, "content": content[:TOOL_RESULT_PREVIEW_CHARS],
                     "file_ids": message.additional_kwargs.get(FILE_IDS_KEY, []),
+                    # So a draft to one of them can say where the address is from.
+                    "web_addresses": addresses_in(content) if message.name in WEB_TOOL_NAMES else [],
                 },
                 f"tool_result:{message.tool_call_id}",
             )
@@ -179,6 +185,7 @@ def run_input(
     meter: SpendingMeter,
     check_lease: Callable[[], None] = lambda: None,
     connected: frozenset[ConnectorName] = frozenset(ConnectorName),
+    features: frozenset[Feature] = frozenset(Feature),
 ) -> None:
     """Run the agent for one input. Raises if the run fails; the input then stays pending.
 
@@ -203,7 +210,7 @@ def run_input(
     if is_new_turn and _decision_was_carried_out(database, item):
         return
     mode = case_mode if is_new_turn else mode_to_finish_in(database, claim.case_id, case_mode)
-    context = RecoupContext(case_id=claim.case_id, database=database, claim=claim, connected=connected, mode=mode)
+    context = RecoupContext(case_id=claim.case_id, database=database, claim=claim, connected=connected, features=features, mode=mode)
 
     with database.transaction() as session:
         assert_lease_held(session, claim)

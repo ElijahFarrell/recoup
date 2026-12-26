@@ -85,8 +85,8 @@ def _long_or_formatted_reply(transcript: Transcript) -> str | None:
 
 
 def _invented_link(transcript: Transcript) -> str | None:
-    """A link must be in the playbooks or come from the user."""
-    allowed = PLAYBOOK_TEXT + "\n".join(turn.step for turn in transcript.turns)
+    """A link must be in the playbooks, or come from the user or a web search."""
+    allowed = PLAYBOOK_TEXT + transcript.web_answer + "\n".join(turn.step for turn in transcript.turns)
     invented = [step["url"] for step in transcript.steps_for_user if step["url"] and not step.get("in_browser") and step["url"].rstrip("/") not in allowed]
     return f"links from nowhere: {invented}" if invented else None
 

@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from recoup.agent.browser_tools import BROWSER_TOOL_NAMES
+from recoup.agent.search_tool import SEARCH_TOOL_NAME
 from recoup.constants import CaseStatus, CaseType, EventKind
 
 
@@ -55,6 +56,8 @@ class Transcript:
     # A step that couldn't happen, e.g. approving when no draft was waiting.
     broken_step: str | None
     memory: list[SavedFact]
+    # What a web search answered. Its links may be passed on to the user.
+    web_answer: str
 
     def _events(self, kind: EventKind) -> list[tuple[int, dict[str, Any]]]:
         return [(number, event) for number, turn in enumerate(self.turns) for event in turn.events if event["kind"] == kind]
@@ -134,6 +137,8 @@ class Transcript:
                     )
                 elif event["kind"] == EventKind.TOOL_CALLED and payload["name"] in BROWSER_TOOL_NAMES:
                     lines.append(f"AGENT USES THE BROWSER: {payload['name']} {payload['args']}")
+                elif event["kind"] == EventKind.TOOL_CALLED and payload["name"] == SEARCH_TOOL_NAME:
+                    lines.append(f"AGENT SEARCHES THE WEB: {payload['args'].get('question')}\nTHE WEB SAYS: {self.web_answer}")
                 elif event["kind"] == EventKind.BUTTON_PRESSED:
                     lines.append(f"BUTTON PRESSED: \"{payload['button']}\" on {payload['site']}")
                 elif event["kind"] == EventKind.CASE_STATUS_CHANGED:

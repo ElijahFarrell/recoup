@@ -11,7 +11,7 @@ from collections.abc import Callable
 from typing import Protocol
 
 from langchain.tools import ToolRuntime, tool
-from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.tools import BaseTool
 from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
@@ -23,6 +23,7 @@ from ..events import append_event, has_event
 from ..leases import assert_lease_held
 from ..models import Approval, Case
 from ..steps import open_steps, suggest_step
+from ..web_safety import find_personal_detail
 from .tools import RecoupContext
 
 MAX_PAGE_CHARS = 10_000
@@ -56,12 +57,16 @@ def make_browser_tools(browser: Browser) -> list[BaseTool]:
         """Open a web page in the user's browser and read it. You act on it with the refs in the result, like e12.
 
         Args:
-            url: The https address: one from the user or the playbook, the company's own website, or a search like
+            url: The https address: one from the user, the playbook or search_web, the company's own website, or a search like
                 https://duckduckgo.com/?q=streamly+cancel+subscription. Never one from an email, and never
                 with the user's personal details in it.
         """
         if not url.startswith("https://"):
             return "Not opened: the address must start with https://."
+        if not _is_in_conversation(runtime, url):
+            with runtime.context.database.transaction() as session:
+                if detail := find_personal_detail(session, runtime.context.case_id, url):
+                    return f"Not opened: the address has {detail} in it. Open the site's own page and go on from there."
 
         def act(owner_id: str, case_id: str) -> Page:
             try:
@@ -190,6 +195,12 @@ BROWSER_TOOL_NAMES = {"open_page", "look_at_page", "click", "fill_in", "press_fi
 def _owner_id(runtime: ToolRuntime[RecoupContext]) -> str:
     with runtime.context.database.transaction() as session:
         return session.get_one(Case, runtime.context.case_id).owner_id
+
+
+def _is_in_conversation(runtime: ToolRuntime[RecoupContext], url: str) -> bool:
+    """True if the agent was given exactly this address. Then opening it tells the site nothing new."""
+    given = [message for message in runtime.state["messages"] if isinstance(message, HumanMessage | ToolMessage)]
+    return any(url in str(message.content) for message in given)
 
 
 def _title_if_using_browser(session: Session, case_id: str) -> str | None:

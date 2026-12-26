@@ -21,6 +21,7 @@ WORTH_KNOWING = {CaseStatus.WON, CaseStatus.LOST, CaseStatus.CLOSED, CaseStatus.
 
 DECIDED_TEXT = {Decision.APPROVE: "You approved this.", Decision.REJECT: "You said no."}
 STEP_ANSWER_TEXT = {StepOutcome.DONE: "You did this.", StepOutcome.STUCK: "You got stuck here."}
+ADDRESS_FROM_WEB_TEXT = "I found this address on the web. Check that it's on the company's own website before you say yes."
 DROPPED_TEXT = "Dropped, because something new came in."
 
 # Slack's own limits are 150 and 12,000.
@@ -138,7 +139,9 @@ def _answer_text(event: Event) -> str | None:
 
 def _approval_blocks(ask: Event, log: CaseLog) -> list[Block]:
     action = ask.payload["action_requests"][0]
-    question, details = _question(action["name"], action["args"])
+    question, details = _question(action["name"], action["args"] | ({"subject": reply_subject} if (reply_subject := ask.payload.get("reply_subject")) else {}))
+    if ask.payload.get("address_from_web"):
+        details.append(_section(ADDRESS_FROM_WEB_TEXT))
     if answer := log.answer_to(id_of_ask(ask)):
         return [*details, _note(answer)]
     if sum(len(str(value)) for value in action["args"].values()) > MAX_DRAFT_CHARS:
@@ -170,6 +173,8 @@ def _question(tool: str, args: dict[str, Any]) -> tuple[str, list[Block]]:
             return f"Press “{args['button']}” on {args['site']}?", [_section(args["what_happens"])]
         case "open_page":
             return f"Open {args['url']}?", []
+        case "search_web":
+            return f"Search the web for “{args['question']}”?", []
         case _:
             return "Can I look this up in your accounts?", []
 

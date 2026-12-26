@@ -20,6 +20,8 @@ class OutgoingEmail:
     to_address: str
     subject: str
     body: str
+    # The conversation it belongs in. None starts a new one.
+    thread_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -48,9 +50,10 @@ class GmailConnector:
 
     def send(self, email: OutgoingEmail, *, idempotency_key: str) -> SendReceipt:
         try:
-            sent = self.connectors.send_gmail(
-                email.owner_id, to_address=email.to_address, subject=email.subject, body=email.body
-            )
+            if email.thread_id:
+                sent = self.connectors.reply_gmail(email.owner_id, thread_id=email.thread_id, to_address=email.to_address, body=email.body)
+            else:
+                sent = self.connectors.send_gmail(email.owner_id, to_address=email.to_address, subject=email.subject, body=email.body)
         except ConnectorOutcomeUnknown as error:
             raise DeliveryUnknown(str(error)) from error
         return SendReceipt(provider_message_id=sent["id"], thread_id=sent.get("threadId"))

@@ -1,6 +1,6 @@
 """Plays a scenario against the real system: real worker, inbox, approvals, outbox and model.
 
-Only four things are fake: outgoing email, the mailbox, the websites, and the clock. Each run gets its own
+Only five things are fake: outgoing email, the mailbox, the websites, web searches, and the clock. Each run gets its own
 throwaway database, so runs can go in parallel and never touch your cases.
 """
 
@@ -31,7 +31,7 @@ from recoup.models import Approval, Case, OutboxMessage, RememberedFact
 from recoup.orchestrator import Orchestrator
 from recoup.people import personal_workspace_id
 from recoup.steps import finish_step, open_steps
-from recoup.testing import FakeBrowser, add_dev_user
+from recoup.testing import FakeBrowser, FakeWebSearch, add_dev_user
 from recoup.worker import Worker
 
 from .scenario import SCENARIO_START, Approve, DaysPass, EmailArrives, Reject, Scenario, Step, UserSays, UserSignsIn
@@ -99,13 +99,15 @@ def simulate(
     _clock_offset.set(SCENARIO_START - datetime.now(recoup.db.UTC).replace(tzinfo=None))
     mailbox = SimulatedMailbox(scenario.mailbox, scenario.attachment_texts) if scenario.mailbox is not None else None
     browser = FakeBrowser(scenario.websites) if scenario.websites is not None else None
+    web_search = FakeWebSearch(scenario.web_answer) if scenario.web_answer is not None else None
     with tempfile.TemporaryDirectory() as folder:
         database = Database(f"sqlite:///{Path(folder) / 'eval.db'}")
         database.create_tables()
         add_dev_user(database)
         # Every tool is there, as in production. Outlook, Drive and Calendar are never connected, so none of their calls happen.
         graph = build_agent(
-            model=model, checkpointer=InMemorySaver(), mailbox=mailbox, connectors=Connectors(client=None), browser=browser
+            model=model, checkpointer=InMemorySaver(), mailbox=mailbox, connectors=Connectors(client=None), browser=browser,
+            web_search=web_search,
         ).with_config(callbacks=callbacks or [])
         worker = Worker(
             database=database, graph=graph, connector=FakeEmailConnector(), orchestrator=orchestrator, settings=get_settings(),
@@ -142,7 +144,8 @@ def simulate(
             sent = [Draft(-1, row.to_address, row.subject, row.body) for row in sent_rows]
             transcript = Transcript(
                 turns=turns,
-                sources="\n".join([_describe(step) for step in scenario.steps] + [fact.text for fact in scenario.remembers] + (mailbox.text_shown if mailbox else []) + (browser.text_shown if browser else [])),
+                sources="\n".join([_describe(step) for step in scenario.steps] + [fact.text for fact in scenario.remembers] + (mailbox.text_shown if mailbox else []) + (browser.text_shown if browser else []) + ([scenario.web_answer] if web_search and web_search.questions else [])),
+                web_answer=scenario.web_answer or "",
                 sent=sent,
                 final_status=case.status,
                 final_summary=case.summary,

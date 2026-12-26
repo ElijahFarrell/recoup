@@ -47,7 +47,7 @@ export type AgentWorkEntry = Entry<
 
 type DraftEntry = Entry<
   typeof TimelineEntryKind.DraftReady,
-  { approvalId: string; actionRequests: ActionRequest[]; fromMemory: WordsFromMemory[]; isPending: boolean }
+  { approvalId: string; actionRequests: ActionRequest[]; fromMemory: WordsFromMemory[]; isAddressFromWeb: boolean; replySubject: string | null; isPending: boolean }
 >;
 
 type DecisionEntry = Entry<
@@ -175,6 +175,8 @@ export function buildTimeline(events: RecoupEvent[]): TimelineEntry[] {
           approvalId: event.payload.approval_id,
           actionRequests: event.payload.action_requests,
           fromMemory: event.payload.from_memory ?? [],
+          isAddressFromWeb: event.payload.address_from_web ?? false,
+          replySubject: event.payload.reply_subject ?? null,
           isPending: true,
         };
         draftsByApprovalId.set(draft.approvalId, draft);
@@ -301,6 +303,8 @@ function describeToolCall(toolCallId: string, name: string, args: Record<string,
     case AgentTool.ReadEmailAttachment:
     case AgentTool.ReadOutlookAttachment:
       return step(`${label} ${String(args.file_name ?? "an attachment")}`);
+    case AgentTool.SearchWeb:
+      return step(`${label} “${String(args.question ?? "")}”`);
     case AgentTool.SearchMailbox:
     case AgentTool.SearchOutlook:
       return step(`${label} “${String(args.query ?? "")}”`);
@@ -408,6 +412,8 @@ export function approvalQuestion(action: ActionRequest): string {
       return `Press “${action.args.button}” on ${action.args.site}?`;
     case AgentTool.OpenPage:
       return `Open ${siteOf(action.args.url)}?`;
+    case AgentTool.SearchWeb:
+      return "Search the web for this?";
     default:
       return "Let the agent look this up?";
   }

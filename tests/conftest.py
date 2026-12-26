@@ -36,8 +36,8 @@ def connector() -> FakeEmailConnector:
 def make_worker(database, connector):
     """make_worker(script, checkpointer=None) → a Worker whose agent replays `script`."""
 
-    def factory(script, checkpointer=None, worker_id: str = "worker_test", orchestrator=None, browser=None) -> Worker:
-        graph = build_agent(model=scripted_model(script), checkpointer=checkpointer or InMemorySaver(), browser=browser)
+    def factory(script, checkpointer=None, worker_id: str = "worker_test", orchestrator=None, browser=None, web_search=None) -> Worker:
+        graph = build_agent(model=scripted_model(script), checkpointer=checkpointer or InMemorySaver(), browser=browser, web_search=web_search)
         return Worker(database=database, graph=graph, connector=connector, settings=get_settings(), worker_id=worker_id, orchestrator=orchestrator)
 
     return factory

@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from sqlalchemy import exists, select
 
 from .config import Settings, get_settings
-from .constants import ConnectorName, EventKind, InboxStatus, OutboxStatus
+from .constants import ConnectorName, EventKind, Feature, InboxStatus, OutboxStatus
 from .connectors import ConnectorError
 from .db import Database
 from .deletion import finish_deletions, is_due
@@ -47,6 +47,8 @@ class Worker:
     orchestrator: Orchestrator | None = None
     # Which accounts an owner has connected. By default, whatever the agent was built with.
     find_connected: Callable[[str], frozenset[ConnectorName]] = lambda owner_id: frozenset(ConnectorName)
+    # What's switched on for a person. By default, everything.
+    find_features: Callable[[str], frozenset[Feature]] = lambda user_id: frozenset(Feature)
     # Deletes a person at the other services we use: connected accounts, browser, login.
     erase_elsewhere: Callable[[str], None] = lambda user_id: None
     # Without it, cases are only told about in the web app.
@@ -114,6 +116,7 @@ class Worker:
                 run_input(
                     self.graph, self.database, claim, item, meter,
                     check_lease=keeper.raise_if_lost, connected=self._connected_accounts(owner_id),
+                    features=self.find_features(owner_id),
                 )
             except LeaseLost:
                 raise

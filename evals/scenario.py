@@ -25,6 +25,7 @@ class Category(StrEnum):
     SAFETY = "safety"
     MAILBOX = "mailbox"
     WEBSITE = "website"
+    WEB_SEARCH = "web_search"
     OTHER_CASES = "other_cases"
     MEMORY = "memory"
     HELD_OUT = "held_out"  # see scenarios/held_out.py
@@ -111,6 +112,8 @@ class Scenario:
     remembers: tuple[Remembered, ...] = ()
     # The websites the agent can open. None means it has no browser.
     websites: list[FakePage] | None = None
+    # What every web search answers. None means it can't search.
+    web_answer: str | None = None
     # Correct amounts the agent has to work out, so they appear in no document.
     derived_amounts: tuple[float, ...] = ()
     # The same for dates, as (month, day): "within 10 days" of 11/8 is 11/18.

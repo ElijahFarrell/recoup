@@ -229,6 +229,7 @@ export const AgentTool = {
   SendEmail: "send_email",
   AskUserToDo: "ask_user_to_do",
   AskToConnect: "ask_to_connect",
+  SearchWeb: "search_web",
   OpenPage: "open_page",
   LookAtPage: "look_at_page",
   Click: "click",
@@ -429,7 +430,7 @@ export const CASE_TYPE_LABELS: Record<CaseType, string> = {
 export const AGENT_MODE_LABELS: Record<AgentMode, { name: string; description: string }> = {
   [AgentMode.Ask]: { name: "Ask", description: "Also asks before looking in your accounts or opening a website." },
   [AgentMode.Auto]: { name: "Auto", description: "Looks things up and uses websites by itself. Asks before every email and every final button." },
-  [AgentMode.FullAccess]: { name: "Full access", description: "Asks about nothing. Emails go straight out, and buttons get pressed." },
+  [AgentMode.FullAccess]: { name: "Full access", description: "Emails go straight out, and buttons get pressed. It only asks before writing to an address it found on the web." },
 };
 
 export const SETTINGS_SECTION_LABELS: Record<SettingsSection, string> = {
@@ -552,6 +553,7 @@ export const TOOL_STEP_LABELS: Record<AgentTool, string> = {
   [AgentTool.SendEmail]: "Drafted an email",
   [AgentTool.AskUserToDo]: "Gave you a step",
   [AgentTool.AskToConnect]: "Asked to connect an account",
+  [AgentTool.SearchWeb]: "Searched the web for",
   [AgentTool.OpenPage]: "Opened",
   [AgentTool.LookAtPage]: "Read the page",
   [AgentTool.Click]: "Clicked on the page",

@@ -275,14 +275,15 @@ def stale_facts_used(session: Session, case_id: str, email: Mapping[str, Any]) -
     A draft the user was already shown passes: if a fact in it went stale while it waited, their
     answer to the draft still counts."""
     stale = [fact for fact in facts_of(session, _workspace_of(session, case_id)) if is_stale(fact)]
-    if not stale or _was_shown(session, case_id, email):
+    if not stale or was_shown(session, case_id, email):
         return []
     said_here = _words(" ".join(_texts_by_user(session, case_id)))
     email_words = _email_words(email)
     return [fact for fact in stale if _words_used(fact, email_words) - said_here]
 
 
-def _was_shown(session: Session, case_id: str, email: Mapping[str, Any]) -> bool:
+def was_shown(session: Session, case_id: str, email: Mapping[str, Any]) -> bool:
+    """Whether the user has had exactly this email in front of them, whatever they said to it."""
     shown = session.scalars(select(Approval.action_requests).where(Approval.case_id == case_id))
     return any(email.items() <= request["args"].items() for requests in shown for request in requests)
 

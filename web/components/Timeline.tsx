@@ -197,7 +197,7 @@ function EntryBody({ entry, now, ratedCaseId }: { entry: TimelineEntry; now: num
           icon={entry.actionRequests.some(isSendEmail) ? MailIcon : HandIcon}
           title={summarizeEntry(entry)}
           // While it's pending, the approval card below the timeline shows the draft.
-          detail={!entry.isPending && entry.actionRequests.map((action, index) => <EmailDraft key={index} action={action} fromMemory={entry.fromMemory} />)}
+          detail={!entry.isPending && entry.actionRequests.map((action, index) => <EmailDraft key={index} action={action} draft={entry} />)}
         />
       );
 

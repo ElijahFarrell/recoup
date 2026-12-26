@@ -1,13 +1,15 @@
-import type { ActionRequest, WordsFromMemory } from "@/lib/api";
+import type { ActionRequest } from "@/lib/api";
+import type { PendingApproval } from "@/lib/caseDigest";
 import { AgentTool } from "@/lib/constants";
 import { isSendEmail } from "@/lib/timeline";
 import { FactsUsed } from "./FactsUsed";
 import { MarkedText } from "./MarkedText";
 
 // What the agent wants to do: an email exactly as it would be sent, a button on a website, or a lookup in your accounts.
-export function EmailDraft({ action, fromMemory }: { action: ActionRequest; fromMemory: WordsFromMemory[] }) {
+export function EmailDraft({ action, draft }: { action: ActionRequest; draft: Pick<PendingApproval, "fromMemory" | "isAddressFromWeb" | "replySubject"> }) {
+  const { fromMemory, isAddressFromWeb, replySubject } = draft;
   const fields = isSendEmail(action)
-    ? { To: action.args.to_address, Subject: action.args.subject }
+    ? { To: action.args.to_address, Subject: replySubject ?? action.args.subject }
     : action.name === AgentTool.PressFinalButton
       ? { Button: String(action.args.button), Site: String(action.args.site), Then: String(action.args.what_happens) }
       : Object.fromEntries(
@@ -34,6 +36,11 @@ export function EmailDraft({ action, fromMemory }: { action: ActionRequest; from
       {isSendEmail(action) && (
         <p className="px-3 py-3 leading-relaxed whitespace-pre-wrap wrap-break-word">
           <MarkedText text={action.args.body} words={remembered} />
+        </p>
+      )}
+      {isAddressFromWeb && (
+        <p className="border-t bg-muted/30 px-3 py-2">
+          Recoup found this address on the web. Check that it&apos;s on the company&apos;s own website before you approve.
         </p>
       )}
       {fromMemory.length > 0 && <FactsUsed factIds={fromMemory.map(({ fact_id }) => fact_id)} />}

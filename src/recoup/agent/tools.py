@@ -18,18 +18,20 @@ from langchain.tools import ToolRuntime, tool
 from langchain_core.messages import AIMessage
 from pydantic import Field
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from ..approvals import was_approved
 from ..cases import amount_at_stake as dollars_at_stake
 from ..cases import set_case_status
-from ..constants import AgentMode, ApprovalStatus, CaseStatus, ConnectorName, TimerKind, TimerStatus
+from ..constants import AgentMode, ApprovalStatus, CaseStatus, ConnectorName, Feature, TimerKind, TimerStatus
 from ..db import Database, utc_now
 from ..leases import Claim, assert_lease_held
-from ..memory import FactRefused, confirm_from_case, remember_from_case, stale_facts_used
+from ..memory import FactRefused, confirm_from_case, remember_from_case, stale_facts_used, was_shown
 from ..models import Approval, Case, OutboxMessage, Timer
 from ..outbox import idempotency_key_for, queue_email
 from ..steps import suggest_step
 from ..timers import schedule_timer
+from ..web_safety import is_address_from_web
 
 MAX_AMOUNT = 10_000_000
 
@@ -43,6 +45,8 @@ class RecoupContext:
     claim: Claim | None = None
     # The accounts this case's user has connected. Decides which connector tools the model sees.
     connected: frozenset[ConnectorName] = frozenset(ConnectorName)
+    # What's switched on for this case's user. Decides which other tools the model sees.
+    features: frozenset[Feature] = frozenset(Feature)
     # What this run may do without asking. Fixed for the whole run (see runner.mode_to_finish_in).
     mode: AgentMode = AgentMode.AUTO
 
@@ -69,10 +73,8 @@ def find_draft_problem(context: RecoupContext, to_address: str, subject: str, bo
 
 def _is_next_to_a_waiting_email(runtime: ToolRuntime[RecoupContext]) -> bool:
     """True if this call was made together with an email the user still has to approve."""
-    if runtime.context.mode == AgentMode.FULL_ACCESS:
-        return False
     latest = next(message for message in reversed(runtime.state["messages"]) if isinstance(message, AIMessage))
-    return any(call["name"] == send_email.name and is_ready_to_send(runtime.context, call["args"]) for call in latest.tool_calls)
+    return any(call["name"] == send_email.name and waits_for_approval(runtime.context, call["args"]) for call in latest.tool_calls)
 
 
 def is_ready_to_send(context: RecoupContext, email: dict[str, Any]) -> bool:
@@ -81,10 +83,28 @@ def is_ready_to_send(context: RecoupContext, email: dict[str, Any]) -> bool:
     return find_draft_problem(context, *(str(email.get(name, "")) for name in ("to_address", "subject", "body"))) is None
 
 
+def waits_for_approval(context: RecoupContext, email: dict[str, Any]) -> bool:
+    """Whether the user has to say yes to this call first. With a problem in it, send_email refuses it and nobody has to."""
+    if not is_ready_to_send(context, email):
+        return False
+    with context.database.transaction() as session:
+        return _needs_approval(session, context, email)
+
+
+def _needs_approval(session: Session, context: RecoupContext, email: dict[str, Any]) -> bool:
+    """Always, except with full access. There, only for an address from the web, which a planted page could
+    have put there. Once shown, a draft keeps needing their answer, or a "no" could turn into a send."""
+    if context.mode != AgentMode.FULL_ACCESS:
+        return True
+    return was_shown(session, context.case_id, email) or is_address_from_web(session, context.case_id, email["to_address"])
+
+
 @tool
 def send_email(to_address: str, subject: str, body: str, runtime: ToolRuntime[RecoupContext]) -> str:
     """Send a plain-text email on the user's behalf. Unless they gave you full access, they approve it first.
 
+    If you've been in touch with this address in this case, it goes out as a reply in that conversation, under
+    the conversation's own subject.
     It can't carry files, so never write that something is attached. Offer to send a copy instead.
 
     Args:
@@ -99,7 +119,8 @@ def send_email(to_address: str, subject: str, body: str, runtime: ToolRuntime[Re
         # The pause for approval comes first and normally guarantees this. But it skips a draft with a
         # problem, and a call made next to this one, like confirm_fact, can solve that problem since.
         email = {"to_address": to_address, "subject": subject, "body": body}
-        if context.mode != AgentMode.FULL_ACCESS and not was_approved(session, context.case_id, email):
+        needs_approval = _needs_approval(session, context, email)
+        if needs_approval and not was_approved(session, context.case_id, email):
             return "Not sent: the user hasn't seen this draft yet. Call send_email again with the same email, by itself, to show it to them."
         message = queue_email(
             session,
@@ -110,7 +131,7 @@ def send_email(to_address: str, subject: str, body: str, runtime: ToolRuntime[Re
             idempotency_key=idempotency_key_for(context.case_id, _tool_call_id(runtime)),
             claim=context.claim,
         )
-    approval = "Sent without review, under full access" if context.mode == AgentMode.FULL_ACCESS else "The user approved it"
+    approval = "The user approved it" if needs_approval else "Sent without review, under full access"
     return f"{approval}. Queued as outbox #{message.id}; it goes out shortly. Do not send it again."
 
 
@@ -147,8 +168,8 @@ def ask_user_to_do(title: str, instructions: str, runtime: ToolRuntime[RecoupCon
     Args:
         title: The step in a few words, e.g. "Request a refund from Apple".
         instructions: Where to click and what to choose, in one to three short sentences.
-        url: The https page to do it on. Only one you got from the playbook or the user. Never
-            one from an email, and never a guess. Leave empty if you don't have it.
+        url: The https page to do it on. Only one from the playbook or the user, or a company's own page that
+            search_web found. Never one from an email, and never a guess. Leave empty if you don't have it.
         text_to_paste: The exact words for a form, chat or call, ready to use. Leave empty if none are needed.
     """
     if url and not url.startswith("https://"):

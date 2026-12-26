@@ -4,7 +4,7 @@ Composio holds the sign-ins and makes the calls. Recoup only has an API key and 
 call on behalf of one owner. There are exactly two ways through here:
 
 - `read` runs an action from ReadAction, and `download` fetches a file one of them points to. They only look things up.
-- `send_gmail` sends one email. Only the outbox relay calls it, after the user approved it.
+- `send_gmail` and `reply_gmail` send one email. Only the outbox relay calls them, after the user approved it.
 """
 
 from collections.abc import Mapping
@@ -29,6 +29,7 @@ TOOLKIT_VERSIONS = {
 }
 
 SEND_GMAIL_ACTION = "GMAIL_SEND_EMAIL"
+REPLY_GMAIL_ACTION = "GMAIL_REPLY_TO_THREAD"
 ACTIVE = "ACTIVE"
 DOWNLOAD_TIMEOUT_SECONDS = 30
 
@@ -116,6 +117,10 @@ class Connectors:
     def send_gmail(self, owner_id: str, *, to_address: str, subject: str, body: str) -> dict[str, Any]:
         """Send one email from the owner's Gmail. Returns Gmail's record of it."""
         return self._execute(owner_id, SEND_GMAIL_ACTION, {"recipient_email": to_address, "subject": subject, "body": body})
+
+    def reply_gmail(self, owner_id: str, *, thread_id: str, to_address: str, body: str) -> dict[str, Any]:
+        """Send one email in a conversation. Gmail gives it that subject and quotes the last message."""
+        return self._execute(owner_id, REPLY_GMAIL_ACTION, {"thread_id": thread_id, "recipient_email": to_address, "message_body": body})
 
     def _execute(self, owner_id: str, action: str, arguments: Mapping[str, Any]) -> dict[str, Any]:
         try:
