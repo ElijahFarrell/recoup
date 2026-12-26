@@ -73,7 +73,10 @@ export type ReportWithCase = Report & { events: RecoupEvent[] | null };
 // `used_percent` is null for someone without a limit.
 export type Allowance = { used_percent: number | null; renews_at: string };
 
-export type Connector = { name: ConnectorName; connected: boolean };
+// `addresses`: the accounts connected, for email. The first is the default.
+export type Connector = { name: ConnectorName; connected: boolean; addresses: string[] };
+
+export type EmailAccount = { name: ConnectorName; address: string };
 
 // How the agent handles one kind of case. `instructions` is the Markdown the agent reads.
 export type Playbook = {
@@ -184,8 +187,11 @@ type EventPayloads = {
     address_from_web?: boolean;
     // Set when it goes out as a reply, under that conversation's subject.
     reply_subject?: string | null;
+    // The account it goes out from, and the ones you could pick instead. A reply stays in its own account.
+    from_address?: string | null;
+    from_options?: string[];
   };
-  [EventKind.ApprovalDecided]: { approval_id: string; decision: Decision; via: InputSource };
+  [EventKind.ApprovalDecided]: { approval_id: string; decision: Decision; via: InputSource; from_address?: string | null };
   [EventKind.ApprovalReplaced]: { approval_id: string };
   [EventKind.StepSuggested]: {
     step_id: string;
@@ -326,10 +332,10 @@ export const api = {
       headers: { "Content-Type": "application/octet-stream" },
     }),
   discardFile: (fileId: string) => request<void>(`/files/${fileId}`, { method: "DELETE" }),
-  decideApproval: (approvalId: string, decision: Decision, message?: string) =>
+  decideApproval: ({ approvalId, decision, note, fromAddress }: { approvalId: string; decision: Decision; note?: string; fromAddress?: string }) =>
     request<Approval>(`/approvals/${approvalId}`, {
       method: "POST",
-      body: JSON.stringify({ decision, message: message || null, source: InputSource.Web }),
+      body: JSON.stringify({ decision, message: note || null, from_address: fromAddress ?? null, source: InputSource.Web }),
     }),
   finishStep: (caseId: string, stepId: string, outcome: StepOutcome, note?: string) =>
     request<{ step_id: string }>(`/cases/${caseId}/steps/${stepId}`, {
@@ -363,7 +369,11 @@ export const api = {
   // Signing in comes back to the case, if there is one, or else to the page it started from.
   connect: ({ name, caseId, connectFrom = ConnectFrom.Settings }: { name: ConnectorName; caseId?: string; connectFrom?: ConnectFrom }) =>
     request<{ sign_in_url: string }>(`/connectors/${name}/connect?${caseId ? `case_id=${caseId}` : `connect_from=${connectFrom}`}`, { method: "POST" }),
-  disconnect: (name: ConnectorName) => request<void>(`/connectors/${name}`, { method: "DELETE" }),
+  // Without an address: every account of that app.
+  disconnect: ({ name, address }: { name: ConnectorName; address?: string }) =>
+    request<void>(`/connectors/${name}${address ? `?address=${encodeURIComponent(address)}` : ""}`, { method: "DELETE" }),
+  setDefaultAccount: ({ name, address }: EmailAccount) =>
+    request<void>(`/connectors/${name}/default`, { method: "PUT", body: JSON.stringify({ address }) }),
   listPlaybooks: () => request<Playbook[]>("/playbooks"),
   savePlaybook: (caseType: CaseType, instructions: string) =>
     request<Playbook>(`/playbooks/${caseType}`, { method: "PUT", body: JSON.stringify({ instructions }) }),

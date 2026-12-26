@@ -40,9 +40,9 @@ def collect_replies(database: Database, mailbox: Mailbox, owner_id: str) -> int:
         conversation = _claim_look(database, outbox_id)
         if conversation is None:
             continue
-        case_id, thread_id = conversation
+        case_id, thread_id, mailbox_address = conversation
         try:
-            emails = mailbox.read_thread(owner_id, thread_id)
+            emails = mailbox.read_thread(owner_id, thread_id, mailbox_address)
         except ConnectorError:
             logger.warning("couldn't look for replies to email %s; trying again later", outbox_id, exc_info=True)
             continue
@@ -54,8 +54,8 @@ def _is_due():
     return or_(OutboxMessage.replies_checked_at.is_(None), OutboxMessage.replies_checked_at < utc_now() - LOOK_AGAIN_AFTER)
 
 
-def _claim_look(database: Database, outbox_id: int) -> tuple[str, str] | None:
-    """The case and conversation to look at. None if another tab is already looking."""
+def _claim_look(database: Database, outbox_id: int) -> tuple[str, str, str | None] | None:
+    """The case, the conversation to look at and the user's mailbox it's in. None if another tab is already looking."""
     with database.transaction() as session:
         claimed = session.execute(
             update(OutboxMessage)
@@ -66,7 +66,7 @@ def _claim_look(database: Database, outbox_id: int) -> tuple[str, str] | None:
         if not claimed:
             return None
         message = session.get_one(OutboxMessage, outbox_id)
-        return message.case_id, message.thread_id
+        return message.case_id, message.thread_id, message.from_address
 
 
 def _add_to_case(database: Database, case_id: str, emails: list[MailboxEmail]) -> int:

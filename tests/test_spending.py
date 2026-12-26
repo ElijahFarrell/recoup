@@ -15,6 +15,7 @@ from recoup.api import create_app
 from recoup.approvals import decide
 from recoup.browser import KernelBrowser
 from recoup.constants import DEV_USER_ID, Decision, InputSource, SpendingKind, SpendingLimit
+from recoup.email.mailbox import SearchResult
 from recoup.models import Approval, Event, InboxItem, Spending, User
 from recoup.spending import BROWSER_COST, MODEL_CALL_GUESS, LimitReached, SpendingLimits, charge_for_browser, model_cost
 from recoup.testing import CRASH, make_case, reply, say, tool_call
@@ -212,7 +213,7 @@ def test_scanning_email_is_refused_when_nothing_is_left(database):
             meter.on_chat_model_start({}, [], run_id="scan")
 
     spend(database, 0.50)
-    accounts = SimpleNamespace(mailbox=SimpleNamespace(search=lambda *_: [SimpleNamespace(message_id="m")]))
+    accounts = SimpleNamespace(mailbox=SimpleNamespace(search=lambda *_: SearchResult([SimpleNamespace(message_id="m")])))
     client = TestClient(create_app(database, accounts=accounts, orchestrator=SpendingOrchestrator(), limits=LIMITS))
     refused = client.post("/findings/scan")
     assert (refused.status_code, refused.json()["detail"]) == (429, "You've used this month's free allowance.")

@@ -9,6 +9,7 @@ when the relay can't tell whether an email went out, it never tries again by its
 """
 
 import hashlib
+from dataclasses import dataclass
 from datetime import timedelta
 from email.utils import parseaddr
 
@@ -16,9 +17,10 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from .cases import set_case_status
-from .constants import CaseStatus, EventKind, InputKind, OutboxStatus
+from .constants import CaseStatus, ConnectorName, EventKind, InputKind, OutboxStatus
 from .db import Database, insert_once, utc_now
 from .email import DeliveryUnknown, EmailConnector, OutgoingEmail
+from .email_accounts import accounts_of
 from .events import append_event
 from .leases import Claim, assert_lease_held
 from .models import Case, InboxItem, OutboxMessage
@@ -40,6 +42,7 @@ def queue_email(
     body: str,
     idempotency_key: str,
     claim: Claim | None,
+    from_address: str | None = None,
 ) -> OutboxMessage:
     """Queue an email once per idempotency key. A replay gets the original row back.
 
@@ -49,11 +52,11 @@ def queue_email(
     assert_lease_held(session, claim)
     message, inserted = insert_once(
         session,
-        OutboxMessage(case_id=case_id, to_address=to_address, subject=subject, body=body, idempotency_key=idempotency_key),
+        OutboxMessage(case_id=case_id, from_address=from_address, to_address=to_address, subject=subject, body=body, idempotency_key=idempotency_key),
         OutboxMessage.idempotency_key == idempotency_key,
     )
     if inserted:
-        append_event(session, case_id, EventKind.EMAIL_QUEUED, {"outbox_id": message.id, "to": to_address, "subject": subject})
+        append_event(session, case_id, EventKind.EMAIL_QUEUED, {"outbox_id": message.id, "from": from_address, "to": to_address, "subject": subject})
     return message
 
 
@@ -74,6 +77,46 @@ def find_conversation(session: Session, case_id: str, to_address: str) -> Outbox
     threads = [message.thread_id for message in ours if message.to_address.lower() == address]
     threads += [email["thread_id"] for email in received if email.get("thread_id") and parseaddr(email["from_address"])[1].lower() == address]
     return next((message for message in ours if message.thread_id == threads[-1]), None) if threads else None
+
+
+@dataclass(frozen=True)
+class Sender:
+    """Which of the user's mailboxes an email goes out from."""
+
+    address: str | None  # None if no mailbox is connected
+    # What the user could pick instead. Empty for a reply: it stays in the mailbox its conversation is in.
+    options: list[str]
+    reply_to: OutboxMessage | None
+
+
+class MailboxGone(Exception):
+    """The conversation is in a mailbox that isn't connected any more. The message is for the agent."""
+
+
+def pick_sender(session: Session, case_id: str, to_address: str, wanted: str | None) -> Sender:
+    """`wanted` is the agent's pick. It has seen where the receipt is, and the user sees the pick before anything goes out."""
+    addresses = _senders(session, case_id)
+    is_choice = wanted in addresses
+    conversation = find_conversation(session, case_id, to_address)
+    if conversation:
+        address = conversation.from_address or next(iter(addresses), None)
+        if not addresses or address in addresses:
+            return Sender(address, [], conversation)
+        if not is_choice:
+            raise MailboxGone(
+                f"your conversation with them is in {address}, which isn't connected any more. Ask the user to connect it again, "
+                f"or which of these to write from instead, and pass that as from_address: {', '.join(addresses)}."
+            )
+    return Sender(wanted if is_choice else next(iter(addresses), None), addresses, None)
+
+
+def is_connected(session: Session, case_id: str, address: str) -> bool:
+    return address in _senders(session, case_id)
+
+
+def _senders(session: Session, case_id: str) -> list[str]:
+    owner_id = session.get_one(Case, case_id).owner_id
+    return [account.address for account in accounts_of(session, owner_id, ConnectorName.GMAIL)]
 
 
 def deliver_pending(database: Database, connector: EmailConnector, limit: int = 20) -> int:
@@ -118,7 +161,7 @@ def deliver_pending(database: Database, connector: EmailConnector, limit: int = 
                 session,
                 message.case_id,
                 EventKind.EMAIL_SENT,
-                {"outbox_id": message.id, "to": message.to_address, "subject": message.subject},
+                {"outbox_id": message.id, "from": message.from_address, "to": message.to_address, "subject": message.subject},
             )
         sent_count += 1
     return sent_count
@@ -136,13 +179,16 @@ def _claim(database: Database, outbox_id: int) -> tuple[OutgoingEmail, str] | No
             return None
         message = session.get_one(OutboxMessage, outbox_id)
         conversation = find_conversation(session, message.case_id, message.to_address)
+        # The user can have picked another mailbox since, and a conversation only exists in its own.
+        is_reply = conversation is not None and conversation.from_address in (None, message.from_address)
         email = OutgoingEmail(
             case_id=message.case_id,
             owner_id=session.get_one(Case, message.case_id).owner_id,
+            from_address=message.from_address,
             to_address=message.to_address,
             subject=message.subject,
             body=message.body,
-            thread_id=conversation.thread_id if conversation else None,
+            thread_id=conversation.thread_id if is_reply else None,
         )
         return email, message.idempotency_key
 

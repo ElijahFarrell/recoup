@@ -12,6 +12,7 @@ from recoup.constants import DEV_USER_ID, CaseStatus, Decision, EventKind, Inbox
 from recoup.deletion import delete_case
 from recoup.email import GmailConnector, OutgoingEmail
 from recoup.email.mailbox import GmailMailbox, MailboxEmail
+from recoup.email_accounts import EmailAccount
 from recoup.email_replies import collect_replies
 from recoup.events import load_events_after
 from recoup.models import Case, InboxItem, OutboxMessage
@@ -26,7 +27,7 @@ class FakeMailbox:
         self.threads = {"thread_1": list(emails)}
         self.opened: list[tuple[str, str]] = []
 
-    def read_thread(self, owner_id, thread_id):
+    def read_thread(self, owner_id, thread_id, address=None):
         self.opened.append((owner_id, thread_id))
         if thread_id not in self.threads:
             raise ConnectorError("not found")
@@ -107,7 +108,7 @@ def test_one_unreadable_conversation_does_not_stop_the_others(database):
 
 def test_a_case_deleted_during_the_look_gets_nothing(database, case_id):
     class DeletingMailbox(FakeMailbox):
-        def read_thread(self, owner_id, thread_id):
+        def read_thread(self, owner_id, thread_id, address=None):
             with database.transaction() as session:
                 delete_case(session, session.get_one(Case, case_id), requested_by=DEV_USER_ID)
             return super().read_thread(owner_id, thread_id)
@@ -125,7 +126,10 @@ def test_a_case_deleted_during_the_look_gets_nothing(database, case_id):
 ])
 def test_gmails_labels_say_what_came_in(labels, is_incoming):
     class OneMessage:
-        def read(self, owner_id, action, arguments):
+        def email_accounts(self, owner_id, name):
+            return [EmailAccount("")]
+
+        def read(self, owner_id, action, arguments, account):
             return {"messages": [{"messageId": "m", "threadId": "t", "labelIds": labels}]}
 
     assert GmailMailbox(OneMessage()).read_thread("someone", "t")[0].is_incoming == is_incoming
@@ -162,4 +166,4 @@ def test_a_reply_uses_gmails_own_reply():
     connectors = SimpleNamespace(reply_gmail=lambda owner_id, **arguments: calls.append(arguments) or {"id": "m", "threadId": "thread_1"})
     email = OutgoingEmail(case_id="c", owner_id="o", to_address="a@b.example", subject="s", body="b", thread_id="thread_1")
     assert GmailConnector(connectors).send(email, idempotency_key="k").thread_id == "thread_1"
-    assert calls == [{"thread_id": "thread_1", "to_address": "a@b.example", "body": "b"}]
+    assert calls == [{"from_address": None, "thread_id": "thread_1", "to_address": "a@b.example", "body": "b"}]

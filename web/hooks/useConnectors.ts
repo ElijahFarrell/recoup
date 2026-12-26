@@ -26,6 +26,14 @@ export function useConnect() {
   });
 }
 
+export function useSetDefaultAccount() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: api.setDefaultAccount,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.connectors }),
+  });
+}
+
 export function useDisconnect() {
   const queryClient = useQueryClient();
   return useMutation({

@@ -8,7 +8,7 @@ from recoup.agent import build_agent
 from recoup.api import create_app
 from recoup.config import get_settings
 from recoup.constants import AgentMode, EventKind
-from recoup.email.mailbox import MailboxEmail
+from recoup.email.mailbox import MailboxEmail, SearchResult
 from recoup.events import load_events_after
 from recoup.models import InboxItem
 from recoup.testing import CRASH, make_case, reply, scripted_model, tool_call
@@ -25,9 +25,9 @@ class CountingMailbox:
 
     def search(self, owner_id, query, limit):
         self.searches += 1
-        return [MailboxEmail("m1", "t1", "billing@starz.example", "Receipt", "2026-12-01", "$74.99")]
+        return SearchResult([MailboxEmail("m1", "t1", "billing@starz.example", "Receipt", "2026-12-01", "$74.99")])
 
-    def read_thread(self, owner_id, thread_id):
+    def read_thread(self, owner_id, thread_id, address=None):
         return []
 
 

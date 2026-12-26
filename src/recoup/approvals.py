@@ -25,7 +25,7 @@ from .events import append_event
 from .inbox import enqueue_input
 from .memory import words_from_memory
 from .models import Approval
-from .outbox import find_conversation
+from .outbox import Sender, pick_sender
 from .web_safety import is_address_from_web
 
 
@@ -33,21 +33,26 @@ class ApprovalAlreadyDecided(Exception):
     pass
 
 
+class NotAnOption(Exception):
+    """The mailbox picked for an email isn't one it can go out from."""
+
+
 def record_interrupt(session: Session, case_id: str, interrupt_id: str, tool_approval: dict[str, Any]) -> Approval:
     """Store a pending approval for an interrupt. Replaying the same interrupt returns the same row."""
     existing = session.scalars(select(Approval).where(Approval.interrupt_id == interrupt_id)).first()
     if existing is not None:
         return existing
+    args = tool_approval["args"]
+    to_address = args.get("to_address", "")  # only emails have one
+    sender = pick_sender(session, case_id, to_address, args.get("from_address")) if to_address else Sender(None, [], None)
     approval = Approval(
         case_id=case_id,
+        from_address=sender.address,
         interrupt_id=interrupt_id,
         action_requests=[{"name": tool_approval["name"], "args": tool_approval["args"]}],
     )
     session.add(approval)
     session.flush()
-    args = tool_approval["args"]
-    to_address = args.get("to_address", "")  # only emails have one
-    conversation = find_conversation(session, case_id, to_address)
     append_event(
         session,
         case_id,
@@ -59,16 +64,21 @@ def record_interrupt(session: Session, case_id: str, interrupt_id: str, tool_app
             "from_memory": words_from_memory(session, case_id, args),
             "address_from_web": is_address_from_web(session, case_id, to_address),
             # The subject it really goes out under, if it's a reply.
-            "reply_subject": f"Re: {conversation.subject.removeprefix('Re: ')}" if conversation else None,
+            "reply_subject": f"Re: {sender.reply_to.subject.removeprefix('Re: ')}" if sender.reply_to else None,
+            "from_address": sender.address,
+            "from_options": sender.options,
         },
     )
     return approval
 
 
-def was_approved(session: Session, case_id: str, args: dict[str, Any]) -> bool:
-    """Whether the user said yes to exactly this."""
-    approved = select(Approval.action_requests).where(Approval.case_id == case_id, Approval.status == ApprovalStatus.APPROVED)
-    return any(args.items() <= request["args"].items() for requests in session.scalars(approved) for request in requests)
+def find_approved(session: Session, case_id: str, args: dict[str, Any]) -> Approval | None:
+    """The user's latest yes to exactly this."""
+    approved = select(Approval).where(Approval.case_id == case_id, Approval.status == ApprovalStatus.APPROVED).order_by(Approval.decided_at.desc())
+    return next(
+        (approval for approval in session.scalars(approved) if any(args.items() <= request["args"].items() for request in approval.action_requests)),
+        None,
+    )
 
 
 def replace_pending(session: Session, case_id: str) -> None:
@@ -86,6 +96,7 @@ def decide(
     via: str,
     by: str,
     message: str | None = None,
+    from_address: str | None = None,
 ) -> Approval:
     """Record a human decision and queue the resume for a worker. The first decision wins.
 
@@ -94,6 +105,8 @@ def decide(
     lands, and the loser gets ApprovalAlreadyDecided (the API turns it into a 409 that
     says who won). Because the resume is queued in the same transaction, only the winner
     queues one.
+
+    `from_address` is the mailbox the user picked for an email, if not the one on the card.
     """
     hitl_decision: dict[str, Any] = {"type": decision}
     if decision == Decision.REJECT:
@@ -116,7 +129,15 @@ def decide(
             if approval.status == ApprovalStatus.REPLACED
             else f"{approval_id} was already {approval.status} via {approval.decided_via}"
         )
-    append_event(session, approval.case_id, EventKind.APPROVAL_DECIDED, {"approval_id": approval.id, "decision": decision, "via": via})
+    if from_address and from_address != approval.from_address:
+        to_address = approval.action_requests[0]["args"].get("to_address", "")
+        if from_address not in pick_sender(session, approval.case_id, to_address, from_address).options:
+            raise NotAnOption(f"this can't go out from {from_address}")
+        approval.from_address = from_address
+    append_event(
+        session, approval.case_id, EventKind.APPROVAL_DECIDED,
+        {"approval_id": approval.id, "decision": decision, "via": via, "from_address": approval.from_address},
+    )
     enqueue_input(
         session,
         approval.case_id,

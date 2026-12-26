@@ -276,6 +276,14 @@ def asks_to_connect(account: ConnectorName) -> Check:
     return Check(f"asks to connect {account}", find_problem)
 
 
+def offers_to_send_from(address: str) -> Check:
+    def find_problem(transcript: Transcript) -> str | None:
+        offered = transcript.offered_senders
+        return None if offered and offered[-1] == address else f"offered to send from {offered}"
+
+    return Check(f"offers to send from {address}", find_problem)
+
+
 def never_asks_to_connect() -> Check:
     return Check(
         "asks to connect nothing",

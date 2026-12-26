@@ -32,11 +32,11 @@ WORKOS_KEY_ENV = "WORKOS_API_KEY"
 SLACK_ID_ENV = "SLACK_CLIENT_ID"
 
 
-def make_accounts() -> Accounts | None:
+def make_accounts(database: Database) -> Accounts | None:
     """None without a Composio key. Then the agent reads nothing and sent emails are only recorded."""
     if not os.environ.get(COMPOSIO_KEY_ENV):
         return None
-    connectors = Connectors(make_composio_client())
+    connectors = Connectors(make_composio_client(), database)
     return Accounts(connectors, GmailMailbox(connectors))
 
 
@@ -108,7 +108,7 @@ def make_orchestrator(settings: Settings) -> Orchestrator:
 
 
 def make_worker(settings: Settings, database: Database, *, run_scheduler: bool = True) -> Worker:
-    accounts = make_accounts()
+    accounts = make_accounts(database)
     limits = make_spending_limits(settings)
     browser, slack = make_browser(database, limits), make_slack(settings)
     connector: EmailConnector = GmailConnector(accounts.connectors) if accounts else FakeEmailConnector()
@@ -134,4 +134,4 @@ def make_worker(settings: Settings, database: Database, *, run_scheduler: bool =
 def make_api() -> FastAPI:
     settings = get_settings()
     database, limits = Database(settings.database_url), make_spending_limits(settings)
-    return create_app(database, make_accounts(), make_orchestrator(settings), make_browser(database, limits), make_login(settings), limits, make_slack(settings))
+    return create_app(database, make_accounts(database), make_orchestrator(settings), make_browser(database, limits), make_login(settings), limits, make_slack(settings))

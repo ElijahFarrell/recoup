@@ -108,6 +108,11 @@ class Transcript:
         ]
 
     @property
+    def offered_senders(self) -> list[str | None]:
+        """The user's mailbox each draft was shown with."""
+        return [event["payload"].get("from_address") for _, event in self._events(EventKind.APPROVAL_REQUESTED)]
+
+    @property
     def errors(self) -> list[str]:
         return [event["payload"]["error"] for _, event in self._events(EventKind.RUN_FAILED)]
 

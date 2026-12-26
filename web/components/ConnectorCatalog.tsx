@@ -133,7 +133,7 @@ function CatalogSection({ title, children }: { title: string; children: React.Re
   return (
     <section aria-label={title} className="flex flex-col gap-1">
       <h3 className="text-sm font-medium">{title}</h3>
-      <ItemGroup className="grid gap-x-6 gap-y-1 sm:grid-cols-2">{children}</ItemGroup>
+      <ItemGroup className="grid grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-2">{children}</ItemGroup>
     </section>
   );
 }

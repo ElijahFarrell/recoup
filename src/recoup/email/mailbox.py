@@ -3,7 +3,9 @@
 from dataclasses import dataclass
 from typing import Any, Protocol
 
-from ..connectors import Connectors, ReadAction
+from ..connectors import ConnectorError, Connectors, ReadAction, ask_each, ask_until_found
+from ..constants import ConnectorName
+from ..email_accounts import EmailAccount
 
 BODY_CHARS = 8_000
 
@@ -16,6 +18,7 @@ class EmailAttachment:
     message_id: str
     attachment_id: str
     name: str
+    mailbox: str = ""
 
 
 @dataclass(frozen=True)
@@ -29,15 +32,24 @@ class MailboxEmail:
     attachments: tuple[EmailAttachment, ...] = ()
     # False for the user's own emails, drafts and spam.
     is_incoming: bool = True
+    # The user's address it was found under.
+    mailbox: str = ""
+
+
+@dataclass(frozen=True)
+class SearchResult:
+    emails: list[MailboxEmail]
+    # The user's addresses that couldn't be searched just now.
+    unreachable: tuple[str, ...] = ()
 
 
 class Mailbox(Protocol):
-    def search(self, owner_id: str, query: str, limit: int) -> list[MailboxEmail]:
-        """Emails matching a Gmail search. `text` is only a short preview."""
+    def search(self, owner_id: str, query: str, limit: int) -> SearchResult:
+        """Emails matching a Gmail search, up to `limit` from each of the user's addresses. `text` is only a short preview."""
         ...
 
-    def read_thread(self, owner_id: str, thread_id: str) -> list[MailboxEmail]:
-        """Every email in one conversation, oldest first."""
+    def read_thread(self, owner_id: str, thread_id: str, address: str | None = None) -> list[MailboxEmail]:
+        """Every email in one conversation, oldest first. `address` is the user's address it's under, if that's known."""
         ...
 
     def download(self, owner_id: str, attachment: EmailAttachment) -> bytes: ...
@@ -47,18 +59,36 @@ class GmailMailbox:
     def __init__(self, connectors: Connectors) -> None:
         self.connectors = connectors
 
-    def search(self, owner_id: str, query: str, limit: int) -> list[MailboxEmail]:
-        data = self.connectors.read(owner_id, ReadAction.SEARCH_GMAIL, {"query": query, "max_results": limit, "verbose": False})
-        return [_to_email(message, preview_only=True) for message in data.get("messages") or []]
+    def search(self, owner_id: str, query: str, limit: int) -> SearchResult:
+        arguments = {"query": query, "max_results": limit, "verbose": False}
+        emails, unreachable = ask_each(
+            self._accounts(owner_id), lambda account: self._read(owner_id, ReadAction.SEARCH_GMAIL, arguments, account, preview_only=True)
+        )
+        return SearchResult(sorted(emails, key=lambda email: email.received_at, reverse=True), tuple(unreachable))
 
-    def read_thread(self, owner_id: str, thread_id: str) -> list[MailboxEmail]:
-        data = self.connectors.read(owner_id, ReadAction.READ_GMAIL_THREAD, {"thread_id": thread_id})
-        emails = [_to_email(message, preview_only=False) for message in data.get("messages") or []]
+    def read_thread(self, owner_id: str, thread_id: str, address: str | None = None) -> list[MailboxEmail]:
+        emails = ask_until_found(
+            self._accounts(owner_id, address),
+            lambda account: self._read(owner_id, ReadAction.READ_GMAIL_THREAD, {"thread_id": thread_id}, account, preview_only=False),
+        )
         return sorted(emails, key=lambda email: email.received_at)
 
     def download(self, owner_id: str, attachment: EmailAttachment) -> bytes:
         arguments = {"message_id": attachment.message_id, "attachment_id": attachment.attachment_id, "file_name": attachment.name}
-        return self.connectors.download(self.connectors.read(owner_id, ReadAction.GET_GMAIL_ATTACHMENT, arguments)["file"])
+        [account] = self._accounts(owner_id, attachment.mailbox)
+        return self.connectors.download(self.connectors.read(owner_id, ReadAction.GET_GMAIL_ATTACHMENT, arguments, account)["file"])
+
+    def _accounts(self, owner_id: str, address: str | None = None) -> list[EmailAccount]:
+        accounts = self.connectors.email_accounts(owner_id, ConnectorName.GMAIL)
+        if address is None:
+            return accounts
+        if not (matching := [account for account in accounts if account.address == address]):
+            raise ConnectorError(f"{address} isn't connected any more")
+        return matching
+
+    def _read(self, owner_id: str, action: ReadAction, arguments: dict[str, Any], account: EmailAccount, *, preview_only: bool) -> list[MailboxEmail]:
+        messages = self.connectors.read(owner_id, action, arguments, account).get("messages") or []
+        return [_to_email(message, account.address, preview_only=preview_only) for message in messages]
 
 
 @dataclass(frozen=True)
@@ -69,7 +99,7 @@ class Accounts:
     mailbox: Mailbox
 
 
-def _to_email(message: dict[str, Any], *, preview_only: bool) -> MailboxEmail:
+def _to_email(message: dict[str, Any], mailbox: str, *, preview_only: bool) -> MailboxEmail:
     preview = (message.get("preview") or {}).get("body") or ""
     text = preview if preview_only else message.get("messageText") or preview
     return MailboxEmail(
@@ -80,11 +110,12 @@ def _to_email(message: dict[str, Any], *, preview_only: bool) -> MailboxEmail:
         received_at=str(message.get("messageTimestamp") or ""),
         text=text[:BODY_CHARS],
         attachments=tuple(
-            EmailAttachment(message["messageId"], attachment["attachmentId"], attachment["filename"])
+            EmailAttachment(message["messageId"], attachment["attachmentId"], attachment["filename"], mailbox)
             for attachment in message.get("attachmentList") or []
             if attachment.get("filename") and attachment.get("attachmentId")
         ),
         is_incoming=_is_incoming(set(message.get("labelIds") or [])),
+        mailbox=mailbox,
     )
 
 

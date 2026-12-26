@@ -8,12 +8,12 @@ import { routes } from "@/lib/routes";
 // Every write goes into the case's inbox and shows up as events. After each one, catch the
 // event log up right away instead of waiting for the next poll or SSE tick.
 
-type DecideApprovalVariables = { approvalId: string; caseId: string; decision: Decision; note?: string };
+type DecideApprovalVariables = { approvalId: string; caseId: string; decision: Decision; note?: string; fromAddress?: string };
 
 export function useDecideApproval() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ approvalId, decision, note }: DecideApprovalVariables) => api.decideApproval(approvalId, decision, note),
+    mutationFn: (variables: DecideApprovalVariables) => api.decideApproval(variables),
     onSettled: (_approval, _error, { caseId }) => queryClient.invalidateQueries({ queryKey: queryKeys.caseEvents(caseId) }),
   });
 }

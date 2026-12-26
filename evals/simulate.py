@@ -22,12 +22,12 @@ from recoup.connectors import Connectors
 from recoup.constants import DEV_USER_ID, ApprovalStatus, ConnectorName, Decision, InputKind, InputSource, OutboxStatus, StepOutcome
 from recoup.db import Database, utc_now
 from recoup.email import FakeEmailConnector
-from recoup.email.mailbox import EmailAttachment, MailboxEmail
+from recoup.email.mailbox import EmailAttachment, MailboxEmail, SearchResult
 from recoup.events import load_events_after
 from recoup.inbox import enqueue_input
 from recoup.memory import facts_of
 from recoup.messages import receive_message
-from recoup.models import Approval, Case, OutboxMessage, RememberedFact
+from recoup.models import Approval, Case, ConnectedEmail, OutboxMessage, RememberedFact
 from recoup.orchestrator import Orchestrator
 from recoup.people import personal_workspace_id
 from recoup.steps import finish_step, open_steps
@@ -67,12 +67,12 @@ class SimulatedMailbox:
         self.attachment_texts = attachment_texts
         self.text_shown: list[str] = []
 
-    def search(self, owner_id: str, query: str, limit: int) -> list[MailboxEmail]:
+    def search(self, owner_id: str, query: str, limit: int) -> SearchResult:
         words = {word for word in re.findall(r"[a-z]{3,}", re.sub(r"\b\w+_than:\S+", "", query.lower()))} - {"from", "subject", "and"}
         found = [email for email in self.emails if words & set(re.findall(r"[a-z]{3,}", _searchable(email).lower()))]
-        return self._show(found[:limit])
+        return SearchResult(self._show(found[:limit]))
 
-    def read_thread(self, owner_id: str, thread_id: str) -> list[MailboxEmail]:
+    def read_thread(self, owner_id: str, thread_id: str, address: str | None = None) -> list[MailboxEmail]:
         return self._show([email for email in self.emails if email.thread_id == thread_id])
 
     def download(self, owner_id: str, attachment: EmailAttachment) -> bytes:
@@ -118,6 +118,10 @@ def simulate(
             session.add(case)
             session.flush()
             case_id = case.id
+            # The mailbox that comes first in the scenario is the user's default.
+            for address in dict.fromkeys(email.mailbox for email in scenario.mailbox or [] if email.mailbox):
+                session.add(ConnectedEmail(account_id=address, owner_id=DEV_USER_ID, connector=ConnectorName.GMAIL, address=address))
+                session.flush()
             for fact in scenario.remembers:
                 ended_at = utc_now() - timedelta(days=fact.ended_days_ago) if fact.ended_days_ago else None
                 session.add(RememberedFact(

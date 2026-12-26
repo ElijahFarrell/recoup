@@ -17,7 +17,7 @@ from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import BaseModel, Field, SecretStr, model_validator
 from sqlalchemy import select
 
-from .approvals import ApprovalAlreadyDecided, approval_to_dict, decide
+from .approvals import ApprovalAlreadyDecided, NotAnOption, approval_to_dict, decide
 from .browser import BrowserError, KernelBrowser, NoPageOpen
 from .config import get_settings
 from .connectors import ConnectorError
@@ -40,6 +40,7 @@ from .constants import (
 from .db import Database
 from .deletion import delete_case
 from .email.mailbox import Accounts
+from .email_accounts import MAX_ACCOUNTS, accounts_of, set_default
 from .email_replies import collect_replies
 from .email_scan import FindingAlreadyDecided, decide_finding, new_findings, scan_mailbox
 from .events import load_events_after
@@ -122,6 +123,7 @@ class ModeRequest(BaseModel):
 class DecisionRequest(BaseModel):
     decision: Decision
     message: str | None = Field(default=None, description="For a rejection: what to change. The agent sees it.")
+    from_address: str | None = Field(default=None, description="For an email: the user's mailbox to send it from, if not the one it was shown with.")
     source: InputSource = InputSource.API
 
 
@@ -129,6 +131,10 @@ class FinishStepRequest(BaseModel):
     outcome: StepOutcome
     note: str | None = Field(default=None, description="What happened, in the user's words. The agent sees it.")
     source: InputSource = InputSource.API
+
+
+class DefaultAccountRequest(BaseModel):
+    address: str
 
 
 class SignInRequest(BaseModel):
@@ -343,10 +349,12 @@ def create_app(
                 if approval is None:
                     raise HTTPException(404, f"no approval {approval_id}")
                 load_case(session, user_id, approval.case_id)
-                approval = decide(session, approval_id, body.decision, via=body.source, by=user_id, message=body.message)
+                approval = decide(session, approval_id, body.decision, via=body.source, by=user_id, message=body.message, from_address=body.from_address)
                 return approval_to_dict(approval)
         except ApprovalAlreadyDecided as error:
             raise HTTPException(409, str(error)) from error
+        except NotAnOption as error:
+            raise HTTPException(422, str(error)) from error
 
     @app.get("/cases/{case_id}/events", response_class=EventSourceResponse)
     async def stream_events(
@@ -542,12 +550,17 @@ def create_app(
         return JSONResponse({"detail": str(error)}, status_code=502)
 
     @app.get("/connectors")
-    def list_connectors(user_id: CurrentUserId) -> dict[str, Any]:
+    def list_connectors(user_id: CurrentUserId, database: DatabaseDependency) -> dict[str, Any]:
+        """`addresses` are the email accounts of that kind, the default one first."""
         connected = accounts.connectors.connected(user_id) if accounts else frozenset()
-        return {
-            "available": accounts is not None,
-            "connectors": [{"name": name, "connected": name in connected} for name in ConnectorName],
-        }
+        with database.transaction() as session:
+            return {
+                "available": accounts is not None,
+                "connectors": [
+                    {"name": name, "connected": name in connected, "addresses": [account.address for account in accounts_of(session, user_id, name)]}
+                    for name in ConnectorName
+                ],
+            }
 
     @app.post("/connectors/{name}/connect")
     def connect_account(
@@ -556,14 +569,25 @@ def create_app(
     ) -> dict[str, str]:
         """Where to sign in. Afterwards the user lands back on the case that asked, or on the page they came from."""
         page = "" if connect_from == ConnectFrom.HOME else "settings/connectors"
-        if case_id:
-            with database.transaction() as session:
+        with database.transaction() as session:
+            if len(accounts_of(session, user_id, name)) >= MAX_ACCOUNTS:
+                raise HTTPException(409, f"You can connect up to {MAX_ACCOUNTS} accounts per app. Disconnect one first.")
+            if case_id:
                 page = f"cases/{load_case(session, user_id, case_id).id}"
         return {"sign_in_url": accounts.connectors.sign_in_link(user_id, name, return_to=f"{settings.web_url}/{page}")}
 
     @app.delete("/connectors/{name}", status_code=204)
-    def disconnect_account(user_id: CurrentUserId, name: ConnectorName, accounts: AccountsDependency) -> None:
-        accounts.connectors.disconnect(user_id, name)
+    def disconnect_account(user_id: CurrentUserId, name: ConnectorName, accounts: AccountsDependency, address: str | None = None) -> None:
+        """With `address`, only that email account."""
+        accounts.connectors.disconnect(user_id, name, address)
+
+    @app.put("/connectors/{name}/default", status_code=204)
+    def send_from_account(user_id: CurrentUserId, name: ConnectorName, body: DefaultAccountRequest, database: DatabaseDependency) -> None:
+        """The email account new emails go out from, unless the case points to another one."""
+        with database.transaction() as session:
+            if body.address not in {account.address for account in accounts_of(session, user_id, name)}:
+                raise HTTPException(404, f"no account {body.address}")
+            set_default(session, user_id, name, body.address)
 
     @app.post("/replies/check")
     def check_replies(user_id: CurrentUserId, accounts: AccountsDependency, database: DatabaseDependency) -> dict[str, int]:

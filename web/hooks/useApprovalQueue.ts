@@ -22,6 +22,7 @@ export function useApprovalQueue(pendingApprovals: PendingApproval[], approvalOu
   const [settledApprovalIds, setSettledApprovalIds] = useState<ReadonlySet<string>>(new Set());
   const [selectedApprovalId, setSelectedApprovalId] = useState<string | null>(null);
   const [isRejecting, setIsRejecting] = useState(false);
+  const [pickedFrom, setPickedFrom] = useState<Record<string, string>>({}); // by approval, where you changed it
   const [notice, setNotice] = useState<DecisionNotice | null>(null);
 
   const visibleApprovals = useMemo(
@@ -58,7 +59,7 @@ export function useApprovalQueue(pendingApprovals: PendingApproval[], approvalOu
     if (!activeApproval || decideApproval.isPending) return;
     const { approvalId, caseId } = activeApproval;
     decideApproval.mutate(
-      { approvalId, caseId, decision, note },
+      { approvalId, caseId, decision, note, fromAddress: decision === Decision.Approve ? pickedFrom[approvalId] : undefined },
       {
         onSuccess: () => settle(approvalId, { approvalId, reason: DecisionNoticeReason.Yours, decision }),
         onError: (error) => {
@@ -102,6 +103,8 @@ export function useApprovalQueue(pendingApprovals: PendingApproval[], approvalOu
 
   return {
     activeApproval,
+    fromAddress: activeApproval && (pickedFrom[activeApproval.approvalId] ?? activeApproval.fromAddress),
+    pickFrom: (address: string) => activeApproval && setPickedFrom((previous) => ({ ...previous, [activeApproval.approvalId]: address })),
     position: activeIndex + 1,
     count: visibleApprovals.length,
     pendingDecision: decideApproval.isPending ? decideApproval.variables?.decision : undefined,

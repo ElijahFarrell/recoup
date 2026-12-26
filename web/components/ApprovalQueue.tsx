@@ -58,6 +58,8 @@ export function ApprovalQueue({ pendingApprovals, approvalOutcomes, now, caseCon
           hasDecideError={queue.hasDecideError}
           isRejecting={queue.isRejecting}
           now={now}
+          fromAddress={queue.fromAddress}
+          onPickFrom={queue.pickFrom}
           onApprove={queue.approve}
           onReject={queue.reject}
           onStartRejecting={queue.startRejecting}

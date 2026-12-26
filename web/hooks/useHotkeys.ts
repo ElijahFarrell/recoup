@@ -2,10 +2,12 @@ import { useEffect, useRef } from "react";
 import type { Hotkey } from "@/lib/constants";
 
 function isTypingInto(target: EventTarget | null): boolean {
-  return target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
+  if (!(target instanceof HTMLElement)) return false;
+  // In an open menu, a letter jumps to an option.
+  return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) || target.closest('[role="menu"]') !== null;
 }
 
-// Single-key shortcuts (no modifiers), ignored while the user is typing in a field.
+// Single-key shortcuts (no modifiers), ignored while the user is typing in a field or picking from a menu.
 export function useHotkeys(bindings: Partial<Record<Hotkey, () => void>>, enabled = true): void {
   // Keep the latest handlers without re-subscribing on every render.
   const bindingsRef = useRef(bindings);

@@ -20,7 +20,7 @@ from pydantic import Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..approvals import was_approved
+from ..approvals import find_approved
 from ..cases import amount_at_stake as dollars_at_stake
 from ..cases import set_case_status
 from ..constants import AgentMode, ApprovalStatus, CaseStatus, ConnectorName, Feature, TimerKind, TimerStatus
@@ -28,7 +28,7 @@ from ..db import Database, utc_now
 from ..leases import Claim, assert_lease_held
 from ..memory import FactRefused, confirm_from_case, remember_from_case, stale_facts_used, was_shown
 from ..models import Approval, Case, OutboxMessage, Timer
-from ..outbox import idempotency_key_for, queue_email
+from ..outbox import MailboxGone, idempotency_key_for, is_connected, pick_sender, queue_email
 from ..steps import suggest_step
 from ..timers import schedule_timer
 from ..web_safety import is_address_from_web
@@ -57,13 +57,17 @@ def _tool_call_id(runtime: ToolRuntime[RecoupContext]) -> str:
     return runtime.tool_call_id
 
 
-def find_draft_problem(context: RecoupContext, to_address: str, subject: str, body: str) -> str | None:
+def find_draft_problem(context: RecoupContext, to_address: str, subject: str, body: str, from_address: str) -> str | None:
     """Why a draft can't be sent as it is, or None. Such a draft isn't worth the user's time."""
     if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", to_address):
         return f"{to_address!r} isn't an email address. Ask the user for the real one."
     if placeholder := re.search(r"\[[^\]]+\]", f"{subject}\n{body}"):
         return f"it still has the placeholder {placeholder.group()}. Fill it in, or leave that part out."
     with context.database.transaction() as session:
+        try:
+            pick_sender(session, context.case_id, to_address, from_address)
+        except MailboxGone as gone:
+            return str(gone)
         stale = stale_facts_used(session, context.case_id, {"to_address": to_address, "subject": subject, "body": body})
     if stale:
         facts = "; ".join(f"{fact.id}: {fact.text}" for fact in stale)
@@ -80,7 +84,7 @@ def _is_next_to_a_waiting_email(runtime: ToolRuntime[RecoupContext]) -> bool:
 def is_ready_to_send(context: RecoupContext, email: dict[str, Any]) -> bool:
     """Whether send_email would take this draft. These are the model's raw arguments, before
     anything has checked them, so any could be missing or not text."""
-    return find_draft_problem(context, *(str(email.get(name, "")) for name in ("to_address", "subject", "body"))) is None
+    return find_draft_problem(context, *(str(email.get(name, "")) for name in ("to_address", "subject", "body", "from_address"))) is None
 
 
 def waits_for_approval(context: RecoupContext, email: dict[str, Any]) -> bool:
@@ -88,7 +92,7 @@ def waits_for_approval(context: RecoupContext, email: dict[str, Any]) -> bool:
     if not is_ready_to_send(context, email):
         return False
     with context.database.transaction() as session:
-        return _needs_approval(session, context, email)
+        return _needs_approval(session, context, {name: email[name] for name in ("to_address", "subject", "body")})
 
 
 def _needs_approval(session: Session, context: RecoupContext, email: dict[str, Any]) -> bool:
@@ -100,7 +104,7 @@ def _needs_approval(session: Session, context: RecoupContext, email: dict[str, A
 
 
 @tool
-def send_email(to_address: str, subject: str, body: str, runtime: ToolRuntime[RecoupContext]) -> str:
+def send_email(to_address: str, subject: str, body: str, runtime: ToolRuntime[RecoupContext], from_address: str = "") -> str:
     """Send a plain-text email on the user's behalf. Unless they gave you full access, they approve it first.
 
     If you've been in touch with this address in this case, it goes out as a reply in that conversation, under
@@ -111,8 +115,10 @@ def send_email(to_address: str, subject: str, body: str, runtime: ToolRuntime[Re
         to_address: Recipient email address.
         subject: Subject line. Include the account or claim number when there is one.
         body: Plain-text body, written in the user's voice and signed with their name.
+        from_address: If they connected several mailboxes: the `mailbox` the receipt or bill is in, or the one they
+            asked for. Leave it empty if you don't know. They can change it when they approve.
     """
-    if problem := find_draft_problem(runtime.context, to_address, subject, body):
+    if problem := find_draft_problem(runtime.context, to_address, subject, body, from_address):
         return f"Not sent, and the user didn't see it: {problem}"
     context = runtime.context
     with context.database.transaction() as session:
@@ -120,19 +126,24 @@ def send_email(to_address: str, subject: str, body: str, runtime: ToolRuntime[Re
         # problem, and a call made next to this one, like confirm_fact, can solve that problem since.
         email = {"to_address": to_address, "subject": subject, "body": body}
         needs_approval = _needs_approval(session, context, email)
-        if needs_approval and not was_approved(session, context.case_id, email):
+        approved = find_approved(session, context.case_id, email) if needs_approval else None
+        if needs_approval and approved is None:
             return "Not sent: the user hasn't seen this draft yet. Call send_email again with the same email, by itself, to show it to them."
+        if approved and approved.from_address and not is_connected(session, context.case_id, approved.from_address):
+            return f"Not sent: {approved.from_address} isn't connected any more. Ask the user to connect it again, or which other account to use."
         message = queue_email(
             session,
             case_id=context.case_id,
+            from_address=approved.from_address if approved else pick_sender(session, context.case_id, to_address, from_address).address,
             to_address=to_address,
             subject=subject,
             body=body,
             idempotency_key=idempotency_key_for(context.case_id, _tool_call_id(runtime)),
             claim=context.claim,
         )
+        sent_from = f" from {message.from_address}" if message.from_address else ""
     approval = "The user approved it" if needs_approval else "Sent without review, under full access"
-    return f"{approval}. Queued as outbox #{message.id}; it goes out shortly. Do not send it again."
+    return f"{approval}. Queued as outbox #{message.id}; it goes out shortly{sent_from}. Do not send it again."
 
 
 @tool

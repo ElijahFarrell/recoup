@@ -3,7 +3,7 @@
 from sqlalchemy import select
 
 from recoup.constants import DEV_USER_ID, CaseType, EventKind, FindingDecision, FindingStatus, InputSource
-from recoup.email.mailbox import MailboxEmail
+from recoup.email.mailbox import MailboxEmail, SearchResult
 from recoup.email_scan import decide_finding, new_findings, scan_mailbox
 from recoup.events import load_events_after
 from recoup.models import Case, Finding
@@ -81,7 +81,7 @@ CHARGE = SpottedCharge(message_id="m1", merchant="Starz", title=STARZ.title, cas
 
 class OneReceipt:
     def search(self, owner_id, query, limit):
-        return [RECEIPT]
+        return SearchResult([RECEIPT])
 
 
 def scan(database) -> int:

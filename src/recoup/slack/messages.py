@@ -139,7 +139,7 @@ def _answer_text(event: Event) -> str | None:
 
 def _approval_blocks(ask: Event, log: CaseLog) -> list[Block]:
     action = ask.payload["action_requests"][0]
-    question, details = _question(action["name"], action["args"] | ({"subject": reply_subject} if (reply_subject := ask.payload.get("reply_subject")) else {}))
+    question, details = _question(action["name"], action["args"] | _shown_instead(ask.payload))
     if ask.payload.get("address_from_web"):
         details.append(_section(ADDRESS_FROM_WEB_TEXT))
     if answer := log.answer_to(id_of_ask(ask)):
@@ -156,15 +156,22 @@ def _approval_blocks(ask: Event, log: CaseLog) -> list[Block]:
     ]
 
 
+def _shown_instead(payload: dict[str, Any]) -> dict[str, Any]:
+    """What an email really goes out with, where that isn't up to the agent."""
+    shown = {"from_address": payload.get("from_address")}
+    return shown | ({"subject": payload["reply_subject"]} if payload.get("reply_subject") else {})
+
+
 def _question(tool: str, args: dict[str, Any]) -> tuple[str, list[Block]]:
     """The words come from the agent, so they go in blocks that Slack doesn't read any markup in."""
     match tool:
         case "send_email":
+            sender = f"From {args['from_address']}\n" if args["from_address"] else ""
             return "OK to send this?", [
                 {
                     "type": "rich_text",
                     "elements": [
-                        {"type": "rich_text_section", "elements": [_text(f"To {args['to_address']}\n"), _text(args["subject"], bold=True)]},
+                        {"type": "rich_text_section", "elements": [_text(f"{sender}To {args['to_address']}\n"), _text(args["subject"], bold=True)]},
                         {"type": "rich_text_quote", "elements": [_text(args["body"])]},
                     ],
                 }

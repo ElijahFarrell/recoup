@@ -41,7 +41,7 @@ logger = logging.getLogger("recoup.vercel")
 
 settings = get_settings()
 database = Database(settings.database_url)
-accounts = make_accounts()
+accounts = make_accounts(database)
 orchestrator = make_orchestrator(settings)
 worker = make_worker(settings, database)
 limits = make_spending_limits(settings)

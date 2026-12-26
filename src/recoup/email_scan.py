@@ -22,7 +22,7 @@ SCAN_QUERY = (
     "newer_than:30d -category:promotions "
     '(receipt OR invoice OR subscription OR renewal OR renewed OR renews OR "free trial" OR membership OR charged OR refund OR "amount due" OR "explanation of benefits")'
 )
-MAX_EMAILS = 50
+MAX_EMAILS = 50  # from each mailbox
 
 
 class FindingAlreadyDecided(Exception):
@@ -31,7 +31,7 @@ class FindingAlreadyDecided(Exception):
 
 def scan_mailbox(database: Database, mailbox: Mailbox, orchestrator: Orchestrator, owner_id: str, limits: SpendingLimits | None = None) -> int:
     """Returns how many new findings there are. Raises LimitReached if the owner has nothing left to spend."""
-    emails = mailbox.search(owner_id, SCAN_QUERY, MAX_EMAILS)
+    emails = mailbox.search(owner_id, SCAN_QUERY, MAX_EMAILS).emails
     if not emails:
         return 0
     emails_by_id = {email.message_id: email for email in emails}
@@ -46,7 +46,7 @@ def scan_mailbox(database: Database, mailbox: Mailbox, orchestrator: Orchestrato
                     owner_id=owner_id, merchant_key=merchant_key, merchant=charge.merchant[:200],
                     case_type=CaseType.GENERAL if charge.case_type == CaseType.UNSORTED else charge.case_type,
                     title=charge.title[:200], reason=charge.reason,
-                    message_id=email.message_id, thread_id=email.thread_id, received_at=email.received_at,
+                    mailbox=email.mailbox or None, message_id=email.message_id, thread_id=email.thread_id, received_at=email.received_at,
                 ),
                 Finding.owner_id == owner_id, Finding.merchant_key == merchant_key,
             )
@@ -71,7 +71,7 @@ def decide_finding(session: Session, finding: Finding, decision: FindingDecision
         case_type=CaseType(finding.case_type), source=source, author_id=author_id,
         first_message={
             "text": f"Please look into this one from my email: {finding.title}. {finding.reason} "
-            f"The email is Gmail thread {finding.thread_id}, received {finding.received_at}.",
+            f"The email is Gmail thread {finding.thread_id}{f' in {finding.mailbox}' if finding.mailbox else ''}, received {finding.received_at}.",
             "written_by_recoup": True,  # from an email's contents, so never proof of what the user said
         },
     )

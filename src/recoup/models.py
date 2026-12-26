@@ -59,6 +59,21 @@ class WorkspaceMember(Base):
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), primary_key=True, index=True)
 
 
+class ConnectedEmail(Base):
+    """An email account someone connected (see email_accounts.py). Composio has the sign-in."""
+
+    __tablename__ = "connected_emails"
+
+    # Composio's.
+    account_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    connector: Mapped[str] = mapped_column(String(32))
+    address: Mapped[str] = mapped_column(String(320))
+    # New emails go out from here. Without one, from the oldest.
+    is_default: Mapped[bool] = mapped_column(default=False)
+    connected_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
 class EditedPlaybook(Base):
     """A playbook a workspace rewrote. Without a row, they use ours (see playbooks.py)."""
 
@@ -195,6 +210,8 @@ class Approval(Base):
     decided_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"), default=None)
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
     decided_at: Mapped[datetime | None] = mapped_column(default=None)
+    # The user's mailbox an email goes out from. They can pick another one when they approve it.
+    from_address: Mapped[str | None] = mapped_column(String(320), default=None)
 
 
 class OutboxMessage(Base):
@@ -206,6 +223,8 @@ class OutboxMessage(Base):
     case_id: Mapped[str] = mapped_column(ForeignKey("cases.id"), index=True)
     # hash(case_id, tool_call_id): the same tool call always produces the same key.
     idempotency_key: Mapped[str] = mapped_column(String(128))
+    # The user's mailbox it goes out from. None on emails from before people could have several: their default.
+    from_address: Mapped[str | None] = mapped_column(String(320), default=None)
     to_address: Mapped[str] = mapped_column(String(320))
     subject: Mapped[str] = mapped_column(String(300))
     body: Mapped[str] = mapped_column(Text)
@@ -248,7 +267,8 @@ class Finding(Base):
     case_type: Mapped[str] = mapped_column(String(64))
     title: Mapped[str] = mapped_column(String(200))
     reason: Mapped[str] = mapped_column(Text)
-    # The email it came from.
+    # The email it came from, and the user's mailbox that's in.
+    mailbox: Mapped[str | None] = mapped_column(String(320), default=None)
     message_id: Mapped[str] = mapped_column(String(128))
     thread_id: Mapped[str] = mapped_column(String(128))
     received_at: Mapped[str] = mapped_column(String(64))

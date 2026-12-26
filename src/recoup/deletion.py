@@ -25,6 +25,7 @@ from .db import Database, utc_now
 from .models import (
     Approval,
     Case,
+    ConnectedEmail,
     Deletion,
     EditedPlaybook,
     Event,
@@ -79,6 +80,7 @@ def delete_account(session: Session, user_id: str) -> None:
     session.add(Deletion(kind=DeletionKind.ACCOUNT, subject_id=user_id, requested_by=user_id, not_before=utc_now()))
     session.execute(delete(Finding).where(Finding.owner_id == user_id))
     session.execute(delete(UploadedFile).where(UploadedFile.owner_id == user_id))
+    session.execute(delete(ConnectedEmail).where(ConnectedEmail.owner_id == user_id))
     for table in (RememberedFact, EditedPlaybook, WorkspaceMember):
         session.execute(delete(table).where(table.workspace_id == workspace_id))
     session.execute(delete(Workspace).where(Workspace.id == workspace_id))

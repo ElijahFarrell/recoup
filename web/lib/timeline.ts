@@ -47,7 +47,7 @@ export type AgentWorkEntry = Entry<
 
 type DraftEntry = Entry<
   typeof TimelineEntryKind.DraftReady,
-  { approvalId: string; actionRequests: ActionRequest[]; fromMemory: WordsFromMemory[]; isAddressFromWeb: boolean; replySubject: string | null; isPending: boolean }
+  { approvalId: string; actionRequests: ActionRequest[]; fromMemory: WordsFromMemory[]; isAddressFromWeb: boolean; replySubject: string | null; fromAddress: string | null; isPending: boolean }
 >;
 
 type DecisionEntry = Entry<
@@ -177,6 +177,7 @@ export function buildTimeline(events: RecoupEvent[]): TimelineEntry[] {
           fromMemory: event.payload.from_memory ?? [],
           isAddressFromWeb: event.payload.address_from_web ?? false,
           replySubject: event.payload.reply_subject ?? null,
+          fromAddress: event.payload.from_address ?? null,
           isPending: true,
         };
         draftsByApprovalId.set(draft.approvalId, draft);
@@ -186,7 +187,10 @@ export function buildTimeline(events: RecoupEvent[]): TimelineEntry[] {
 
       case EventKind.ApprovalDecided: {
         const draft = draftsByApprovalId.get(event.payload.approval_id);
-        if (draft) draft.isPending = false;
+        if (draft) {
+          draft.isPending = false;
+          draft.fromAddress = event.payload.from_address ?? draft.fromAddress;
+        }
         const decision: DecisionEntry = {
           kind: TimelineEntryKind.Decision,
           id,

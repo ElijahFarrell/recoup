@@ -26,11 +26,13 @@ import { ShowBrowserButton } from "./ShowBrowserButton";
 
 type ApprovalCardProps = {
   approval: PendingApproval;
+  fromAddress: string | null;
   caseContext?: { title: string; amountAtStake: number | null };
   pendingDecision?: Decision;
   hasDecideError: boolean;
   isRejecting: boolean;
   now: number;
+  onPickFrom: (address: string) => void;
   onApprove: () => void;
   onReject: (note: string) => void;
   onStartRejecting: () => void;
@@ -40,11 +42,13 @@ type ApprovalCardProps = {
 
 export function ApprovalCard({
   approval,
+  fromAddress,
   caseContext,
   pendingDecision,
   hasDecideError,
   isRejecting,
   now,
+  onPickFrom,
   onApprove,
   onReject,
   onStartRejecting,
@@ -80,7 +84,13 @@ export function ApprovalCard({
       <CardContent className="flex flex-col gap-3">
         {caseContext && <p className="text-sm">{question}</p>}
         {approval.actionRequests.map((action, index) => (
-          <EmailDraft key={index} action={action} draft={approval} />
+          <EmailDraft
+            key={index}
+            action={action}
+            draft={{ ...approval, fromAddress }}
+            fromOptions={approval.fromOptions}
+            onPickFrom={isDeciding ? undefined : onPickFrom}
+          />
         ))}
         {isEmail && <SendingNotice />}
         {isButton && <ShowBrowserButton caseId={approval.caseId} isOnHome={caseContext !== undefined} onShow={onShowBrowser} />}

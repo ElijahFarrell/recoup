@@ -144,13 +144,14 @@ src/recoup/
   events.py         append-only event log
   live_reply.py     the reply being written right now, for streaming
   email/            sending (EmailConnector interface + fake) and reading Gmail (mailbox.py)
+  email_accounts.py  the mailboxes someone connected, by address
   checkpointing.py  SQLite / Postgres checkpointer
   models.py, db.py  SQLAlchemy tables and sessions
   testing.py        scripted fake model + helpers
 alembic/            migrations
 web/                Next.js UI, built from shadcn/ui components
 tests/              offline tests; durability/ has the crashes, retries and races
-evals/              70 simulated cases graded with the real model (see evals/README.md)
+evals/              71 simulated cases graded with the real model (see evals/README.md)
 langgraph.json      for running the agent on LangSmith Deployment
 ```
 
@@ -161,7 +162,7 @@ langgraph.json      for running the agent on LangSmith Deployment
 - `AI_GATEWAY_API_KEY`, or the direct provider's key (`ANTHROPIC_API_KEY`, …). Web search needs the gateway key.
 - `DATABASE_URL` and `CHECKPOINT_URL`: SQLite under `data/` by default. Postgres works too. On Vercel, `DATABASE_URL_UNPOOLED` from Neon wins over both.
 - `KERNEL_API_KEY` (optional): gives the agent a web browser. Without it, the agent gives you steps to do on websites instead. The free tier is enough.
-- `COMPOSIO_API_KEY` (optional): turns on the Connectors page. With Gmail connected, approved emails are **really sent**. Without the key, sending is fake. The free tier is enough.
+- `COMPOSIO_API_KEY` (optional): turns on the Connectors page. With Gmail connected, approved emails are **really sent**, from the mailbox shown on the draft. People can connect several. Without the key, sending is fake. The free tier is enough.
 - `WEB_URL`: where you open Recoup.
 - `WORKOS_API_KEY`, `WORKOS_CLIENT_ID` and `SESSION_COOKIE_KEY` (optional locally, required on Vercel): signing in. Without them there is no login and everything belongs to one local user. Web search can be switched off for some or all people with a `web-search` feature flag in WorkOS.
 - `PERSON_MONTHLY_DOLLARS`, `APP_DAILY_DOLLARS` and `UNLIMITED_EMAILS`: what each person may spend on models and browsers in a month (default $0.50), the whole app in a day ($1), and who has no limit. They only apply where people sign in.

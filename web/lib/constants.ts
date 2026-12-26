@@ -512,6 +512,9 @@ export const CONNECTOR_LABELS: Record<ConnectorName, { name: string; use: string
   [ConnectorName.GoogleCalendar]: { name: "Google Calendar", use: "Checks when an appointment or booking was." },
 };
 
+// The email apps Recoup can send from.
+export const SENDING_CONNECTORS: ReadonlySet<ConnectorName> = new Set([ConnectorName.Gmail]);
+
 export const CONNECTOR_CATEGORIES: Record<ConnectorName, ConnectorCategory> = {
   [ConnectorName.Gmail]: ConnectorCategory.Email,
   [ConnectorName.Outlook]: ConnectorCategory.Email,

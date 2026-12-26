@@ -20,6 +20,7 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
     points: [
       { name: "Your name and email address", text: "from when you signed in." },
       { name: "Your cases", text: "what you wrote, the bills and receipts you attached, the emails it drafted, and the answers that came back." },
+      { name: "The accounts you connect", text: "which ones, and the address of each email account." },
       { name: "Facts about you", text: "such as your insurer or how you sign your emails. You can see, change and delete each one in Settings." },
       { name: "Feedback you give", text: "your thumbs up or down and your note. The person who runs Recoup reads it, with your name, the kind of case and which tools the agent used. They're shown the case itself only if you tick the box to share a copy." },
       { name: "What each case cost to run", text: "so it can stay free. This stays after you delete a case, without anything that was in it." },

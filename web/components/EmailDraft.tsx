@@ -3,11 +3,20 @@ import type { PendingApproval } from "@/lib/caseDigest";
 import { AgentTool } from "@/lib/constants";
 import { isSendEmail } from "@/lib/timeline";
 import { FactsUsed } from "./FactsUsed";
+import { FromPicker } from "./FromPicker";
 import { MarkedText } from "./MarkedText";
 
+type EmailDraftProps = {
+  action: ActionRequest;
+  draft: Pick<PendingApproval, "fromMemory" | "isAddressFromWeb" | "replySubject" | "fromAddress">;
+  // While it waits for you: the accounts it could go out from instead.
+  fromOptions?: string[];
+  onPickFrom?: (address: string) => void;
+};
+
 // What the agent wants to do: an email exactly as it would be sent, a button on a website, or a lookup in your accounts.
-export function EmailDraft({ action, draft }: { action: ActionRequest; draft: Pick<PendingApproval, "fromMemory" | "isAddressFromWeb" | "replySubject"> }) {
-  const { fromMemory, isAddressFromWeb, replySubject } = draft;
+export function EmailDraft({ action, draft, fromOptions = [], onPickFrom }: EmailDraftProps) {
+  const { fromMemory, isAddressFromWeb, replySubject, fromAddress } = draft;
   const fields = isSendEmail(action)
     ? { To: action.args.to_address, Subject: replySubject ?? action.args.subject }
     : action.name === AgentTool.PressFinalButton
@@ -24,6 +33,18 @@ export function EmailDraft({ action, draft }: { action: ActionRequest; draft: Pi
   return (
     <div className="w-full overflow-hidden rounded-lg border bg-background text-sm">
       <dl className="flex flex-col gap-1 border-b px-3 py-2">
+        {isSendEmail(action) && fromAddress && (
+          <div className="flex gap-3">
+            <dt className="w-14 shrink-0 text-muted-foreground">From</dt>
+            <dd className="min-w-0 flex-1 wrap-break-word">
+              {onPickFrom && fromOptions.length > 1 ? (
+                <FromPicker address={fromAddress} options={fromOptions} onPick={onPickFrom} />
+              ) : (
+                fromAddress
+              )}
+            </dd>
+          </div>
+        )}
         {Object.entries(fields).map(([label, value]) => (
           <div key={label} className="flex gap-3">
             <dt className="w-14 shrink-0 text-muted-foreground">{label}</dt>

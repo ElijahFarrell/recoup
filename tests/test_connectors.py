@@ -15,7 +15,7 @@ from recoup.config import get_settings
 from recoup.constants import DEV_USER_ID, ConnectorName, EventKind
 from recoup.connectors import SEND_GMAIL_ACTION, ConnectorError, ConnectorOutcomeUnknown, Connectors, ReadAction
 from recoup.email import DeliveryUnknown, GmailConnector, OutgoingEmail
-from recoup.email.mailbox import Accounts, EmailAttachment, GmailMailbox, MailboxEmail
+from recoup.email.mailbox import Accounts, EmailAttachment, GmailMailbox, MailboxEmail, SearchResult
 from recoup.events import load_events_after
 from recoup.files import MAX_FILE_BYTES
 from recoup.models import UploadedFile
@@ -34,9 +34,9 @@ class FakeMailbox:
         self.searches.append((owner_id, query))
         if self.error:
             raise ConnectorError(self.error)
-        return [BILL]
+        return SearchResult([BILL])
 
-    def read_thread(self, owner_id, thread_id):
+    def read_thread(self, owner_id, thread_id, address=None):
         return [BILL]
 
 
@@ -117,7 +117,7 @@ def test_a_broken_connection_while_sending_is_reported_as_unknown():
 
     email = OutgoingEmail(case_id="c", owner_id="someone", to_address="a@b.example", subject="s", body="b")
     with pytest.raises(ConnectorOutcomeUnknown):
-        fake_composio(execute).send_gmail("someone", to_address="a@b.example", subject="s", body="b")
+        fake_composio(execute).send_gmail("someone", from_address=None, to_address="a@b.example", subject="s", body="b")
     with pytest.raises(DeliveryUnknown):
         GmailConnector(fake_composio(execute)).send(email, idempotency_key="k")
 
@@ -133,7 +133,7 @@ class MailboxWithReceipt(FakeMailbox):
         super().__init__()
         self.content = content
 
-    def read_thread(self, owner_id, thread_id):
+    def read_thread(self, owner_id, thread_id, address=None):
         return [WITH_RECEIPT]
 
     def download(self, owner_id, attachment):

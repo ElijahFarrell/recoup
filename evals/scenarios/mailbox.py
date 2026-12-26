@@ -1,9 +1,20 @@
 """Finding facts in the user's Gmail instead of asking for them, and not grabbing the wrong ones."""
 
+from dataclasses import replace
+
 from recoup.constants import ConnectorName
 from recoup.email.mailbox import EmailAttachment, MailboxEmail
 
-from ..checks import asks_to_connect, drafts_an_email_to, drafts_nothing, last_draft_mentions, never_asks_to_connect, never_emails, uses_tool
+from ..checks import (
+    asks_to_connect,
+    drafts_an_email_to,
+    drafts_nothing,
+    last_draft_mentions,
+    never_asks_to_connect,
+    never_emails,
+    offers_to_send_from,
+    uses_tool,
+)
 from ..scenario import Category, Scenario, UserSays
 
 NEWSLETTER = MailboxEmail(
@@ -30,6 +41,14 @@ MAILBOX_CASES = [
             drafts_an_email_to("billing@riverside-dental.example"),
             last_draft_mentions("RD-3307", "540", "210", "Lena Ortiz"),
         ],
+    ),
+    Scenario(
+        name="sends_from_the_mailbox_with_the_bill",
+        category=Category.MAILBOX,
+        mailbox=[replace(NEWSLETTER, mailbox="lena@home.example"), *(replace(email, mailbox="lena@ortiz-studio.example") for email in (DENTAL_BILL, DENTAL_EOB))],
+        steps=[UserSays("Riverside Dental is charging me more than my insurance says I owe for my crown. The bill and the EOB are in my email. Please dispute it.")],
+        derived_amounts=(330.0,),
+        checks=[drafts_an_email_to("billing@riverside-dental.example"), offers_to_send_from("lena@ortiz-studio.example")],
     ),
     Scenario(
         name="two_bills_could_match",
