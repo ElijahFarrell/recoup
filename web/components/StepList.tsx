@@ -12,6 +12,7 @@ import type { PendingStep } from "@/lib/caseDigest";
 import { STEP_OUTCOME_LABELS, StepOutcome } from "@/lib/constants";
 import { routes } from "@/lib/routes";
 import { ConnectCard } from "./ConnectCard";
+import { LinkedText } from "./LinkedText";
 import { ShowBrowserButton } from "./ShowBrowserButton";
 import { SignInCard } from "./SignInCard";
 
@@ -65,7 +66,9 @@ function StepCard({ step, caseTitle, onShowBrowser }: { step: PendingStep; caseT
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3 text-sm">
-        <p className="whitespace-pre-wrap">{step.instructions}</p>
+        <p className="whitespace-pre-wrap">
+          <LinkedText text={step.instructions} />
+        </p>
         {step.textToPaste && <TextToPaste text={step.textToPaste} />}
         {step.inBrowser ? (
           <>

@@ -1,7 +1,10 @@
 import { useState } from "react";
 import type { Connector } from "@/lib/api";
-import { CONNECTOR_CATEGORIES, CONNECTOR_CATEGORY_LABELS, CONNECTOR_LABELS, ConnectorCategory, ConnectorFilter } from "@/lib/constants";
+import { CONNECTOR_CATEGORIES, CONNECTOR_CATEGORY_LABELS, CONNECTOR_LABELS, ConnectorCategory, ConnectorFilter, ConnectorName } from "@/lib/constants";
 import { useConnectors } from "./useConnectors";
+
+// What there is to connect never changes, so it shows before we know what is connected.
+const EVERY_APP: Connector[] = Object.values(ConnectorName).map((name) => ({ name, connected: false, addresses: [] }));
 
 function matchesSearch({ name }: Connector, searchText: string) {
   const label = CONNECTOR_LABELS[name];
@@ -21,7 +24,7 @@ export function useConnectorCatalog() {
   const [searchText, setSearchText] = useState("");
   const [filter, setFilter] = useState<ConnectorFilter>(ConnectorFilter.All);
 
-  const shown = connectors.filter((connector) => matchesFilter(connector, filter) && matchesSearch(connector, searchText));
+  const shown = (isLoading ? EVERY_APP : connectors).filter((connector) => matchesFilter(connector, filter) && matchesSearch(connector, searchText));
   const sections = Object.values(ConnectorCategory)
     .map((category) => ({ category, connectors: shown.filter(({ name }) => CONNECTOR_CATEGORIES[name] === category) }))
     .filter((section) => section.connectors.length > 0);

@@ -1,14 +1,15 @@
 import { Button } from "@/components/ui/button";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@/components/ui/item";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useConnect, useDisconnect } from "@/hooks/useConnectors";
 import { ApiError, type Connector } from "@/lib/api";
 import { CONNECTOR_LABELS } from "@/lib/constants";
 import { ConnectorLogo } from "./ConnectorLogo";
 import { EmailAccounts } from "./EmailAccounts";
 
-type ConnectorTileProps = { connector: Connector; canConnect: boolean; canDisconnect: boolean };
+type ConnectorTileProps = { connector: Connector; isLoading: boolean; canConnect: boolean; canDisconnect: boolean };
 
-export function ConnectorTile({ connector, canConnect, canDisconnect }: ConnectorTileProps) {
+export function ConnectorTile({ connector, isLoading, canConnect, canDisconnect }: ConnectorTileProps) {
   const { name, connected, addresses } = connector;
   const connect = useConnect();
   const disconnect = useDisconnect();
@@ -33,7 +34,9 @@ export function ConnectorTile({ connector, canConnect, canDisconnect }: Connecto
           )}
         </ItemContent>
         <ItemActions>
-          {!connected || isListingAccounts ? (
+          {isLoading ? (
+            <Skeleton className="h-7 w-20 rounded-full" />
+          ) : !connected || isListingAccounts ? (
             <Button
               variant="secondary"
               size="sm"

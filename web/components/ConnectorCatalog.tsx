@@ -5,7 +5,6 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { ItemGroup } from "@/components/ui/item";
-import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useConnectorCatalog } from "@/hooks/useConnectorCatalog";
 import type { Connector } from "@/lib/api";
@@ -83,20 +82,20 @@ export function ConnectorCatalog() {
         </Alert>
       )}
 
-      {catalog.isLoading && <Skeleton className="h-48 w-full" />}
       {catalog.sections.map(({ category, connectors }) => (
         <CatalogSection key={category} title={CONNECTOR_CATEGORY_LABELS[category]}>
           {connectors.map((connector) => (
             <ConnectorTile
               key={connector.name}
               connector={connector}
+              isLoading={catalog.isLoading}
               canConnect={catalog.isAvailable === true}
               canDisconnect={isShowingConnected}
             />
           ))}
         </CatalogSection>
       ))}
-      {!catalog.isLoading && !catalog.isError && catalog.sections.length === 0 && (
+      {!catalog.isError && catalog.sections.length === 0 && (
         <p role="status" className="py-8 text-center text-sm text-muted-foreground">
           {isShowingConnected ? "Nothing is connected." : `No app matches “${catalog.searchText.trim()}”.`}
         </p>

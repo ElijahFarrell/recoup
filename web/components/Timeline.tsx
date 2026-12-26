@@ -50,6 +50,7 @@ import { routes } from "@/lib/routes";
 import { AgentReply } from "./AgentReply";
 import { SentFiles } from "./AttachmentList";
 import { EmailDraft } from "./EmailDraft";
+import { LinkedText } from "./LinkedText";
 import { ReplyFeedback } from "./ReplyFeedback";
 
 // Older entries fold away so a weeks-long case still opens on what's recent.
@@ -134,7 +135,11 @@ function EntryBody({ entry, now, ratedCaseId }: { entry: TimelineEntry; now: num
         <EventLine
           icon={ListChecksIcon}
           title={summarizeEntry(entry)}
-          detail={<p className="whitespace-pre-wrap">{[entry.instructions, entry.textToPaste].filter(Boolean).join("\n\n")}</p>}
+          detail={
+            <p className="whitespace-pre-wrap">
+              <LinkedText text={[entry.instructions, entry.textToPaste].filter(Boolean).join("\n\n")} />
+            </p>
+          }
         />
       );
 
@@ -157,7 +162,9 @@ function EntryBody({ entry, now, ratedCaseId }: { entry: TimelineEntry; now: num
             {entry.files.length > 0 && <SentFiles files={entry.files} />}
             {entry.text && (
               <Bubble variant="secondary">
-                <BubbleContent className="whitespace-pre-wrap">{entry.text}</BubbleContent>
+                <BubbleContent className="whitespace-pre-wrap">
+                  <LinkedText text={entry.text} />
+                </BubbleContent>
               </Bubble>
             )}
           </MessageContent>
